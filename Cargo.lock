@@ -4121,7 +4121,7 @@ dependencies = [
 
 [[package]]
 name = "sdrcraft-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "eframe",
  "egui_kittest",
@@ -4134,7 +4134,7 @@ dependencies = [
 
 [[package]]
 name = "sdrcraft-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "chrono",
  "cpal",
@@ -4149,7 +4149,7 @@ dependencies = [
 
 [[package]]
 name = "sdrcraft-mcp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "sdrcraft-core",

@@ -1,6 +1,6 @@
 [package]
 name = "sdrcraft-mcp"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "L2 CLI-first binary + MCP stdio server over sdrcraft-core (ArtCraft pattern)"
 license = "MIT"

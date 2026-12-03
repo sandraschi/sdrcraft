@@ -1,5 +1,14 @@
 # CHANGELOG - sdrcraft
 
+## v0.2.0 - 2026-12-03 - Live rtl_tcp audio relay, spectrum UX, DecodeText, and RSP1B/Signal Atlas docs
+
+- **Live `rtl_tcp` Audio Relay**: Added `rtl_tcp::open_sync_stream` and wired live `rtl_tcp` IQ streaming into `audio.rs` (`cpal` FM/AM demodulator + bounded PCM queue) with `MockIq` fallback.
+- **Spectrum & UI**: Added dB gridlines, area fill, interactive hover crosshair, `Live Sweep`, Quick Tune band buttons, auto-boot Demo Mode + top-bar controls, and 2-column Tools grid.
+- **Decoders & MCP**: Added `Command::DecodeText` / `sdr.decode_text` (44 MCP tools total) and updated MCP protocol version to `2026-07-28`.
+- **Docs**: Added `docs/SIGNAL_ATLAS.md`, `docs/RSP1B.md`, and Hardware & Buying Guide across `README.md`, `HELP.md`, and in-app Help.
+- **Security & Build**: Resolved `RUSTSEC-2026-0459`/`0385`/`0592`, cleaned unused workspace deps (`image`, `rusqlite`, `uuid`), added `[lints] workspace = true` to `xtask`, and fixed PS 5.1 module loading in `scripts/craft-common.ps1`.
+- **Verification**: `cargo xtask ci` green (all 7 steps, `74/74` workspace tests).
+
 ## v0.1.0 - 2026-11-21 - Initial SDRCraft release (Phase 3 hardware & DSP)
 
 - **Workspace**: Vendored from `rust-sdr-mcp` as `sdrcraft-core` (L1), `sdrcraft-mcp` (L2 CLI + MCP stdio), and `sdrcraft-app` (L3 `eframe 0.37` desktop UI). Receive-only by construction (no `Tx` command).
