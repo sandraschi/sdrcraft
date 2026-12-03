@@ -4,6 +4,8 @@
 //! and streams periodic JSON spectrum frames (`frequencies`, `spectrum`, `source`).
 
 use crate::error::DeviceError;
+use crate::import::LegacyConfig;
+use crate::rtl_tcp;
 use crate::sdr;
 use futures_util::SinkExt;
 use serde_json::{json, Value};
@@ -108,7 +110,7 @@ pub async fn start(host: String, port: u16) -> Result<Value, DeviceError> {
                                     }
                                 }
                                 _ = interval.tick() => {
-                                    let frame = build_spectrum_frame();
+                                    let frame = build_spectrum_frame().await;
                                     let text = frame.to_string();
                                     if ws_stream.send(Message::Text(text.into())).await.is_err() {
                                         break;
@@ -163,17 +165,56 @@ pub fn stop() -> Result<Value, DeviceError> {
     }
 }
 
-fn build_spectrum_frame() -> Value {
-    let samples = match sdr::mock_iq() {
-        Ok(mut gen) => gen.generate(sdr::FFT_SIZE * 2),
-        Err(_) => Vec::new(),
+async fn build_spectrum_frame() -> Value {
+    let cfg = LegacyConfig::resolve();
+    let dev_snapshot = sdr::device().ok().map(|d| d.clone());
+    let setting = dev_snapshot.as_ref().map(|d| d.mock).unwrap_or(cfg.mock);
+    let sample_rate = dev_snapshot
+        .as_ref()
+        .map(|d| d.sample_rate)
+        .unwrap_or(sdr::DEFAULT_SAMPLE_RATE);
+    let use_mock = sdr::effective_mock(setting, &cfg).await;
+
+    let (samples, source) = if !use_mock {
+        let center_hz = dev_snapshot
+            .as_ref()
+            .map(|d| d.center_freq_hz)
+            .unwrap_or(sdr::DEFAULT_CENTER_FREQ_HZ);
+        let gain = dev_snapshot
+            .as_ref()
+            .map(|d| d.gain.clone())
+            .unwrap_or(sdr::Gain::Auto);
+        let ppm = dev_snapshot
+            .as_ref()
+            .map(|d| d.freq_correction_ppm)
+            .unwrap_or(sdr::DEFAULT_FREQ_CORRECTION_PPM);
+        match rtl_tcp::capture_iq(
+            &cfg.rtl_host,
+            cfg.rtl_port,
+            center_hz,
+            sample_rate,
+            &gain,
+            ppm,
+            sdr::FFT_SIZE * 2,
+        )
+        .await
+        {
+            Ok((_, live)) => (live, "rtl_tcp"),
+            Err(_) => (Vec::new(), "rtl_tcp_offline"),
+        }
+    } else {
+        let demo = match sdr::mock_iq() {
+            Ok(mut gen) => gen.generate(sdr::FFT_SIZE * 2),
+            Err(_) => Vec::new(),
+        };
+        (demo, "synthetic_iq")
     };
-    let (freqs, power) = sdr::compute_spectrum(&samples, sdr::DEFAULT_SAMPLE_RATE);
+    let (freqs, power) = sdr::compute_spectrum(&samples, sample_rate);
     json!({
         "type": "spectrum",
         "frequencies": freqs,
         "spectrum": power,
-        "source": "synthetic_iq",
+        "source": source,
     })
 }
 
