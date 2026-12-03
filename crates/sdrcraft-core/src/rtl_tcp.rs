@@ -140,6 +140,68 @@ pub async fn capture_iq(
     Ok((header, decode_u8_iq(&raw)))
 }
 
+/// Open a blocking `std::net::TcpStream` to an `rtl_tcp` server, validate the
+/// `RTL0` header, and apply tuning commands so a dedicated producer thread
+/// (such as the `cpal` audio relay) can stream continuous IQ bytes.
+pub fn open_sync_stream(
+    host: &str,
+    port: u16,
+    center_freq_hz: f64,
+    sample_rate_hz: f64,
+    gain: &Gain,
+    ppm: i32,
+) -> Result<(RtlTcpHeader, std::net::TcpStream), DeviceError> {
+    use std::io::{Read, Write};
+    use std::net::{TcpStream as StdTcpStream, ToSocketAddrs};
+    use std::time::Duration;
+
+    let addr = format!("{}:{}", host.trim(), port);
+    let sock_addr = addr
+        .to_socket_addrs()
+        .map_err(|e| DeviceError::InvalidInput(format!("rtl_tcp resolve {addr}: {e}")))?
+        .next()
+        .ok_or_else(|| DeviceError::Offline(format!("rtl_tcp no address for {addr}")))?;
+
+    let mut stream = StdTcpStream::connect_timeout(&sock_addr, Duration::from_secs(2))
+        .map_err(|e| DeviceError::Offline(format!("rtl_tcp connect {addr}: {e}")))?;
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(2)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
+
+    let mut hdr_buf = [0u8; 12];
+    stream
+        .read_exact(&mut hdr_buf)
+        .map_err(|e| DeviceError::Protocol(format!("rtl_tcp header read: {e}")))?;
+    let header = RtlTcpHeader::parse(&hdr_buf)?;
+
+    let mut cmds = Vec::with_capacity(5 * 5);
+    cmds.extend_from_slice(&encode_command(
+        RtlTcpCmd::SetSampleRate,
+        sample_rate_hz.round().clamp(1.0, u32::MAX as f64) as u32,
+    ));
+    cmds.extend_from_slice(&encode_command(
+        RtlTcpCmd::SetFreq,
+        center_freq_hz.round().clamp(1.0, u32::MAX as f64) as u32,
+    ));
+    match gain {
+        Gain::Auto => {
+            cmds.extend_from_slice(&encode_command(RtlTcpCmd::SetGainMode, 0));
+        }
+        Gain::Db(db) => {
+            cmds.extend_from_slice(&encode_command(RtlTcpCmd::SetGainMode, 1));
+            let tenths = (db * 10.0).round().clamp(0.0, 1000.0) as u32;
+            cmds.extend_from_slice(&encode_command(RtlTcpCmd::SetGain, tenths));
+        }
+    }
+    if ppm != 0 {
+        cmds.extend_from_slice(&encode_command(RtlTcpCmd::SetFreqCorrection, ppm as u32));
+    }
+    stream
+        .write_all(&cmds)
+        .map_err(|e| DeviceError::Protocol(format!("rtl_tcp command write: {e}")))?;
+
+    Ok((header, stream))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -23,11 +23,8 @@ clap = { version = "4", features = ["derive"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net", "io-util"] }
 reqwest = { version = "0.12", features = ["json"] }
 chrono = "0.4"
-uuid = { version = "1", features = ["v5"] }
-rusqlite = { version = "0.41", features = ["bundled"] }
 keyring = "4"
 eframe = "0.37"
-image = "0.25"
 rustfft = "6"
 tokio-tungstenite = "0.26"
 futures-util = "0.3"

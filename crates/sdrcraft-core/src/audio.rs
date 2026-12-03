@@ -2,15 +2,22 @@
 //!
 //! Probes the host default audio output device via `cpal`, and provides
 //! polar-discriminator FM and envelope AM demodulation from complex IQ samples.
-//! Any active `cpal::Stream` is owned by a dedicated controller thread so the
-//! public handle stays `Send + Sync` with `#![forbid(unsafe_code)]`.
+//! When `rtl_tcp` is reachable (and mock mode is not forced), a background
+//! producer thread streams live u8 IQ from `rtl_tcp`, demodulates and decimates
+//! it, and feeds the non-blocking `cpal` callback over a bounded channel.
+//! Otherwise (or when mock is forced), deterministic `MockIq` drives the relay.
 
 use crate::error::DeviceError;
-use crate::sdr::MockIq;
+use crate::import::{LegacyConfig, MockSetting};
+use crate::rtl_tcp;
+use crate::sdr::{self, Gain, MockIq};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use serde_json::{json, Value};
+use std::collections::VecDeque;
+use std::io::Read;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AudioMode {
@@ -77,6 +84,15 @@ pub fn decimate_mono(audio: &[f32], factor: usize) -> Vec<f32> {
         .collect()
 }
 
+/// Demodulate and decimate one IQ block into mono `f32` audio samples.
+pub fn demod_iq_block(samples: &[(f64, f64)], mode: AudioMode, decimation: usize) -> Vec<f32> {
+    let raw = match mode {
+        AudioMode::Fm => demod_fm(samples),
+        AudioMode::Am => demod_am(samples),
+    };
+    decimate_mono(&raw, decimation)
+}
+
 enum AudioCtrl {
     Stop,
 }
@@ -86,7 +102,10 @@ struct AudioState {
     mode: AudioMode,
     device_name: Option<String>,
     sample_rate: u32,
+    source: String,
+    tuner: Option<String>,
     ctrl: Option<Sender<AudioCtrl>>,
+    stop_flag: Option<Arc<AtomicBool>>,
 }
 
 static AUDIO_STATE: OnceLock<Mutex<AudioState>> = OnceLock::new();
@@ -98,7 +117,10 @@ fn audio_lock() -> &'static Mutex<AudioState> {
             mode: AudioMode::Fm,
             device_name: None,
             sample_rate: 48_000,
+            source: "synthetic_iq".to_string(),
+            tuner: None,
             ctrl: None,
+            stop_flag: None,
         })
     })
 }
@@ -128,6 +150,8 @@ pub fn status() -> Value {
         "success": true,
         "running": guard.running,
         "mode": guard.mode.as_str(),
+        "source": guard.source,
+        "tuner": guard.tuner,
         "device": guard.device_name.clone().or(probed_name),
         "sample_rate": if guard.running { guard.sample_rate } else { probed_rate },
         "available": guard.device_name.is_some() || probed_rate > 0,
@@ -145,6 +169,8 @@ pub fn start(mode_str: &str) -> Result<Value, DeviceError> {
             "running": true,
             "already_running": true,
             "mode": guard.mode.as_str(),
+            "source": guard.source,
+            "tuner": guard.tuner,
             "device": guard.device_name,
             "sample_rate": guard.sample_rate,
         }));
@@ -161,26 +187,123 @@ pub fn start(mode_str: &str) -> Result<Value, DeviceError> {
     let sample_rate = config.sample_rate().0;
     let channels = config.channels() as usize;
 
+    // Resolve live rtl_tcp vs synthetic IQ before opening the cpal stream.
+    let cfg = LegacyConfig::resolve();
+    let dev_snapshot = sdr::device().ok().map(|d| d.clone());
+    let setting = dev_snapshot.as_ref().map(|d| d.mock).unwrap_or(cfg.mock);
+    let center_hz = dev_snapshot
+        .as_ref()
+        .map(|d| d.center_freq_hz)
+        .unwrap_or(sdr::DEFAULT_CENTER_FREQ_HZ);
+    let gain = dev_snapshot
+        .as_ref()
+        .map(|d| d.gain.clone())
+        .unwrap_or(Gain::Auto);
+    let ppm = dev_snapshot
+        .as_ref()
+        .map(|d| d.freq_correction_ppm)
+        .unwrap_or(sdr::DEFAULT_FREQ_CORRECTION_PPM);
+
+    // 5x audio rate (e.g. 240 kHz for 48 kHz audio): wide enough for WFM/AM, exact integer decimation.
+    let decimation = 5usize;
+    let iq_rate_hz = (sample_rate as usize * decimation) as f64;
+
+    let live_conn = match setting {
+        MockSetting::Enabled => None,
+        MockSetting::Auto => rtl_tcp::open_sync_stream(
+            &cfg.rtl_host,
+            cfg.rtl_port,
+            center_hz,
+            iq_rate_hz,
+            &gain,
+            ppm,
+        )
+        .ok(),
+        MockSetting::Disabled => Some(rtl_tcp::open_sync_stream(
+            &cfg.rtl_host,
+            cfg.rtl_port,
+            center_hz,
+            iq_rate_hz,
+            &gain,
+            ppm,
+        )?),
+    };
+
+    let (source_label, tuner_name) = match &live_conn {
+        Some((hdr, _)) => ("rtl_tcp".to_string(), Some(hdr.tuner_name().to_string())),
+        None => ("synthetic_iq".to_string(), None),
+    };
+
+    let stop_flag = Arc::new(AtomicBool::new(false));
+    let (pcm_tx, pcm_rx) = mpsc::sync_channel::<Vec<f32>>(16);
+
+    if let Some((_, mut tcp_stream)) = live_conn {
+        let stop_reader = Arc::clone(&stop_flag);
+        std::thread::Builder::new()
+            .name("sdrcraft-rtl-audio".to_string())
+            .spawn(move || {
+                // ~20 ms of IQ samples per read (2 bytes per I/Q pair).
+                let iq_samples = ((sample_rate as usize / 50) * decimation).max(512);
+                let mut raw = vec![0u8; iq_samples * 2];
+                while !stop_reader.load(Ordering::Relaxed) {
+                    match tcp_stream.read_exact(&mut raw) {
+                        Ok(()) => {
+                            let iq = rtl_tcp::decode_u8_iq(&raw);
+                            let pcm = demod_iq_block(&iq, mode, decimation);
+                            if pcm_tx.try_send(pcm).is_err() {
+                                // Drop frame on backpressure rather than stalling TCP read.
+                            }
+                        }
+                        Err(e)
+                            if e.kind() == std::io::ErrorKind::WouldBlock
+                                || e.kind() == std::io::ErrorKind::TimedOut =>
+                        {
+                            continue;
+                        }
+                        Err(_) => break,
+                    }
+                }
+            })
+            .map_err(|e| DeviceError::Protocol(format!("spawn rtl_tcp audio thread: {e}")))?;
+    } else {
+        drop(pcm_tx);
+    }
+
+    let use_live = tuner_name.is_some();
     let (tx, rx) = mpsc::channel::<AudioCtrl>();
     let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
 
     std::thread::Builder::new()
         .name("sdrcraft-cpal".to_string())
         .spawn(move || {
-            let mut iq = MockIq::new(sample_rate as f64 * 4.0, 227_000_000.0, 42);
+            let mut iq = MockIq::new(iq_rate_hz, center_hz, 42);
+            let mut pending_pcm: VecDeque<f32> = VecDeque::with_capacity(4096);
             let stream_res = device.build_output_stream(
                 &config.into(),
                 move |data: &mut [f32], _| {
-                    let frames = data.len() / channels.max(1);
-                    let raw = iq.generate(frames * 4 + 1);
-                    let audio = match mode {
-                        AudioMode::Fm => decimate_mono(&demod_fm(&raw), 4),
-                        AudioMode::Am => decimate_mono(&demod_am(&raw), 4),
-                    };
-                    for (i, frame) in data.chunks_mut(channels.max(1)).enumerate() {
-                        let sample = audio.get(i).copied().unwrap_or(0.0) * 0.15;
-                        for ch in frame {
-                            *ch = sample;
+                    let ch_count = channels.max(1);
+                    let frames = data.len() / ch_count;
+                    if use_live {
+                        while pending_pcm.len() < frames {
+                            match pcm_rx.try_recv() {
+                                Ok(chunk) => pending_pcm.extend(chunk),
+                                Err(_) => break,
+                            }
+                        }
+                        for frame in data.chunks_mut(ch_count) {
+                            let sample = pending_pcm.pop_front().unwrap_or(0.0) * 0.25;
+                            for ch in frame {
+                                *ch = sample;
+                            }
+                        }
+                    } else {
+                        let raw = iq.generate(frames * decimation + 1);
+                        let audio = demod_iq_block(&raw, mode, decimation);
+                        for (i, frame) in data.chunks_mut(ch_count).enumerate() {
+                            let sample = audio.get(i).copied().unwrap_or(0.0) * 0.15;
+                            for ch in frame {
+                                *ch = sample;
+                            }
                         }
                     }
                 },
@@ -208,11 +331,15 @@ pub fn start(mode_str: &str) -> Result<Value, DeviceError> {
 
     match ready_rx.recv() {
         Ok(Ok(())) => {}
-        Ok(Err(e)) => return Err(DeviceError::Protocol(e)),
+        Ok(Err(e)) => {
+            stop_flag.store(true, Ordering::Relaxed);
+            return Err(DeviceError::Protocol(e));
+        }
         Err(_) => {
+            stop_flag.store(true, Ordering::Relaxed);
             return Err(DeviceError::Protocol(
                 "audio thread exited before ready".to_string(),
-            ))
+            ));
         }
     }
 
@@ -220,12 +347,17 @@ pub fn start(mode_str: &str) -> Result<Value, DeviceError> {
     guard.mode = mode;
     guard.device_name = device_name.clone();
     guard.sample_rate = sample_rate;
+    guard.source = source_label.clone();
+    guard.tuner = tuner_name.clone();
     guard.ctrl = Some(tx);
+    guard.stop_flag = Some(stop_flag);
 
     Ok(json!({
         "success": true,
         "running": true,
         "mode": mode.as_str(),
+        "source": source_label,
+        "tuner": tuner_name,
         "device": device_name,
         "sample_rate": sample_rate,
     }))
@@ -235,6 +367,9 @@ pub fn stop() -> Result<Value, DeviceError> {
     let mut guard = audio_lock()
         .lock()
         .map_err(|_| DeviceError::Protocol("audio state lock poisoned".to_string()))?;
+    if let Some(flag) = guard.stop_flag.take() {
+        flag.store(true, Ordering::Relaxed);
+    }
     if let Some(tx) = guard.ctrl.take() {
         let _ = tx.send(AudioCtrl::Stop);
     }
@@ -248,6 +383,8 @@ pub fn stop() -> Result<Value, DeviceError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
+    use std::net::TcpListener;
 
     #[test]
     fn fm_demod_extracts_constant_tone_offset() {
@@ -284,5 +421,55 @@ mod tests {
         assert_eq!(AudioMode::parse("FM").ok(), Some(AudioMode::Fm));
         assert_eq!(AudioMode::parse("am").ok(), Some(AudioMode::Am));
         assert!(AudioMode::parse("tetra").is_err());
+    }
+
+    #[test]
+    fn sync_rtl_tcp_stream_feeds_demod_iq_block() {
+        let Ok(listener) = TcpListener::bind("127.0.0.1:0") else {
+            return;
+        };
+        let Ok(addr) = listener.local_addr() else {
+            return;
+        };
+        let server = std::thread::spawn(move || {
+            if let Ok((mut sock, _)) = listener.accept() {
+                let mut hdr = [0u8; 12];
+                hdr[0..4].copy_from_slice(b"RTL0");
+                hdr[4..8].copy_from_slice(&5u32.to_be_bytes());
+                hdr[8..12].copy_from_slice(&29u32.to_be_bytes());
+                let _ = sock.write_all(&hdr);
+                let mut cmd_buf = [0u8; 15];
+                let _ = sock.read_exact(&mut cmd_buf);
+                let mut iq = Vec::with_capacity(200);
+                for k in 0..100 {
+                    let phase = 0.2 * k as f64;
+                    let i = ((phase.cos() * 100.0) + 127.5).round().clamp(0.0, 255.0) as u8;
+                    let q = ((phase.sin() * 100.0) + 127.5).round().clamp(0.0, 255.0) as u8;
+                    iq.push(i);
+                    iq.push(q);
+                }
+                let _ = sock.write_all(&iq);
+            }
+        });
+
+        let opened = rtl_tcp::open_sync_stream(
+            "127.0.0.1",
+            addr.port(),
+            98_000_000.0,
+            240_000.0,
+            &Gain::Auto,
+            0,
+        );
+        assert!(opened.is_ok());
+        if let Ok((hdr, mut stream)) = opened {
+            assert_eq!(hdr.tuner_name(), "R820T");
+            let mut buf = vec![0u8; 200];
+            assert!(stream.read_exact(&mut buf).is_ok());
+            let iq = rtl_tcp::decode_u8_iq(&buf);
+            let pcm = demod_iq_block(&iq, AudioMode::Fm, 5);
+            assert!(!pcm.is_empty());
+            assert!(pcm[2] > 0.01);
+        }
+        let _ = server.join();
     }
 }
