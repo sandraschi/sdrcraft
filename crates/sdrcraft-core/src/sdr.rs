@@ -71,6 +71,46 @@ impl Gain {
     }
 }
 
+/// Which radio the window is driving.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrontEnd {
+    Rtl,
+    Rsp1b,
+}
+
+impl FrontEnd {
+    pub fn parse(name: &str) -> Result<Self, DeviceError> {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "rtl" | "rtlsdr" | "rtl-sdr" => Ok(Self::Rtl),
+            "rsp" | "rsp1b" | "sdrplay" => Ok(Self::Rsp1b),
+            other => Err(DeviceError::InvalidInput(format!(
+                "Unknown front end '{other}'. Use rtl or rsp1b."
+            ))),
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Rtl => "rtl",
+            Self::Rsp1b => "rsp1b",
+        }
+    }
+
+    pub fn min_mhz(self) -> f64 {
+        match self {
+            Self::Rtl => MIN_FREQ_MHZ,
+            Self::Rsp1b => 0.001,
+        }
+    }
+
+    pub fn max_mhz(self) -> f64 {
+        match self {
+            Self::Rtl => MAX_FREQ_MHZ,
+            Self::Rsp1b => 2000.0,
+        }
+    }
+}
+
 /// In-memory device configuration (mirrors `SDRCapture` fields).
 #[derive(Debug, Clone)]
 pub struct DeviceState {
@@ -80,6 +120,7 @@ pub struct DeviceState {
     pub gain: Gain,
     pub freq_correction_ppm: i32,
     pub mock: MockSetting,
+    pub front: FrontEnd,
 }
 
 impl Default for DeviceState {
@@ -91,20 +132,33 @@ impl Default for DeviceState {
             gain: Gain::Auto,
             freq_correction_ppm: DEFAULT_FREQ_CORRECTION_PPM,
             mock: MockSetting::Auto,
+            front: FrontEnd::Rtl,
         }
     }
 }
 
 pub fn validate_frequency_mhz(mhz: f64) -> Result<f64, DeviceError> {
-    if !mhz.is_finite() || mhz > MAX_FREQ_MHZ {
+    validate_frequency_for(FrontEnd::Rtl, mhz)
+}
+
+pub fn validate_frequency_for(front: FrontEnd, mhz: f64) -> Result<f64, DeviceError> {
+    let min = front.min_mhz();
+    let max = front.max_mhz();
+    if !mhz.is_finite() || mhz > max {
         return Err(DeviceError::InvalidInput(format!(
-            "Frequency must be between {MIN_FREQ_MHZ} MHz and {MAX_FREQ_MHZ} MHz"
+            "Frequency must be between {min} MHz and {max} MHz"
         )));
     }
-    if mhz < MIN_FREQ_MHZ {
-        return Err(DeviceError::InvalidInput(format!(
-            "Frequency {mhz} MHz is below {MIN_FREQ_MHZ} MHz. An RTL-SDR Blog v4 hears from 0.5 MHz. A Ham It Up v1.3 or Nano hears from 100 kHz: tune the stick to 125 MHz plus the station (BBC 198 kHz is 125.198 MHz, AM). The Plus model starts at 300 Hz, same 125 MHz shift."
-        )));
+    if mhz < min {
+        let why = match front {
+            FrontEnd::Rtl => format!(
+                "Frequency {mhz} MHz is below {min} MHz. An RTL-SDR Blog v4 hears from 0.5 MHz. Longwave needs the RSP1B."
+            ),
+            FrontEnd::Rsp1b => format!(
+                "Frequency {mhz} MHz is below {min} MHz. The RSP1B starts at 1 kHz."
+            ),
+        };
+        return Err(DeviceError::InvalidInput(why));
     }
     Ok(mhz)
 }
@@ -215,13 +269,23 @@ pub fn resolve_preset(preset_name: &str) -> Result<(String, f64, String), Device
 /// Scan planner, verbatim (`scan_frequencies` validation + 100-step cap).
 /// Returns the center frequencies (MHz) to dwell on.
 pub fn scan_plan(start_mhz: f64, end_mhz: f64, step_mhz: f64) -> Result<Vec<f64>, DeviceError> {
+    scan_plan_in(start_mhz, end_mhz, step_mhz, MIN_FREQ_MHZ, MAX_FREQ_MHZ)
+}
+
+pub fn scan_plan_in(
+    start_mhz: f64,
+    end_mhz: f64,
+    step_mhz: f64,
+    min_mhz: f64,
+    max_mhz: f64,
+) -> Result<Vec<f64>, DeviceError> {
     if !start_mhz.is_finite()
         || !end_mhz.is_finite()
-        || start_mhz < MIN_FREQ_MHZ
-        || end_mhz > MAX_FREQ_MHZ
+        || start_mhz < min_mhz
+        || end_mhz > max_mhz
     {
         return Err(DeviceError::InvalidInput(format!(
-            "Frequency range {start_mhz:.1}-{end_mhz:.1} MHz exceeds RTL-SDR limits ({MIN_FREQ_MHZ}-{MAX_FREQ_MHZ} MHz)"
+            "Frequency range {start_mhz:.1}-{end_mhz:.1} MHz exceeds front-end limits ({min_mhz}-{max_mhz} MHz)"
         )));
     }
     if start_mhz >= end_mhz {
@@ -565,6 +629,7 @@ pub fn device_info_json(state: &DeviceState, available: bool, mock: bool) -> Val
         "freq_correction": state.freq_correction_ppm,
         "available": available,
         "mock": mock,
+        "front": state.front.as_str(),
     })
 }
 
@@ -616,6 +681,10 @@ mod tests {
         assert!(validate_frequency_mhz(0.1).is_err());
         assert!(validate_frequency_mhz(1766.1).is_err());
         assert!(validate_frequency_mhz(f64::NAN).is_err());
+        assert!(validate_frequency_for(FrontEnd::Rsp1b, 0.198).is_ok());
+        assert!(validate_frequency_for(FrontEnd::Rsp1b, 1980.0).is_ok());
+        assert!(validate_frequency_for(FrontEnd::Rsp1b, 0.0005).is_err());
+        assert!(validate_frequency_for(FrontEnd::Rsp1b, 2000.1).is_err());
     }
 
     #[test]
