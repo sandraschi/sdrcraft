@@ -10,6 +10,7 @@ pub mod audio;
 pub mod bridge;
 pub mod creds;
 pub mod decode;
+pub mod rsp_tcp;
 pub mod error;
 pub mod import;
 pub mod llm;
@@ -138,6 +139,10 @@ pub enum Command {
         mode: String,
         text: String,
     },
+    /// `rtl` or `rsp1b`. The RSP1B path talks to the local helper on port 1235.
+    DeviceSetFront {
+        name: String,
+    },
 }
 
 fn ok(data: Value) -> Value {
@@ -170,20 +175,50 @@ pub async fn dispatch(cmd: Command) -> Value {
         Command::DeviceInit { index } => ok(device_init(index)),
         Command::DeviceStatus => ok(device_status()),
         Command::DeviceHealth => ok(device_health().await),
-        Command::DeviceSetFreq { mhz } => match sdr::validate_frequency_mhz(mhz) {
+        Command::DeviceSetFreq { mhz } => {
+            let front = sdr::device()
+                .map(|dev| dev.front)
+                .unwrap_or(sdr::FrontEnd::Rtl);
+            match sdr::validate_frequency_for(front, mhz) {
             Ok(v) => {
                 if let Ok(mut dev) = sdr::device() {
                     dev.center_freq_hz = v * 1e6;
-                    let path = if v < 24.0 {
-                        " RTL-SDR Blog v4 direct sampling. A plain R820T2 stick still starts at 24 MHz."
-                    } else {
-                        ""
+                    let path = match front {
+                        sdr::FrontEnd::Rsp1b => " RSP1B.",
+                        sdr::FrontEnd::Rtl if v < 24.0 => {
+                            " RTL-SDR Blog v4 direct sampling. A plain R820T2 stick still starts at 24 MHz."
+                        }
+                        sdr::FrontEnd::Rtl => "",
                     };
                     let info =
                         sdr::device_info_json(&dev, true, dev.mock == import::MockSetting::Enabled);
                     ok(
                         json!({ "success": true, "message": format!("Frequency set to {v:.3} MHz.{path}"), "device": info }),
                     )
+                } else {
+                    fail(DeviceError::Protocol(
+                        "device state lock poisoned".to_string(),
+                    ))
+                }
+            }
+            Err(e) => fail(e),
+            }
+        }
+        Command::DeviceSetFront { name } => match sdr::FrontEnd::parse(&name) {
+            Ok(front) => {
+                if let Ok(mut dev) = sdr::device() {
+                    dev.front = front;
+                    if front == sdr::FrontEnd::Rsp1b {
+                        dev.sample_rate = rsp_tcp::SAMPLE_RATE_HZ as f64;
+                    }
+                    ok(json!({
+                        "success": true,
+                        "front": front.as_str(),
+                        "message": match front {
+                            sdr::FrontEnd::Rsp1b => "Front end is the RSP1B. Spectrum and audio read 127.0.0.1:1235. Tune from 0.001 MHz.",
+                            sdr::FrontEnd::Rtl => "Front end is the RTL stick.",
+                        },
+                    }))
                 } else {
                     fail(DeviceError::Protocol(
                         "device state lock poisoned".to_string(),
@@ -574,7 +609,16 @@ async fn device_mock_mode(enabled: Option<bool>) -> Value {
 }
 
 async fn device_scan(start_mhz: f64, end_mhz: f64, step_mhz: f64) -> Value {
-    let freqs = match sdr::scan_plan(start_mhz, end_mhz, step_mhz) {
+    let front = sdr::device()
+        .map(|dev| dev.front)
+        .unwrap_or(sdr::FrontEnd::Rtl);
+    let freqs = match sdr::scan_plan_in(
+        start_mhz,
+        end_mhz,
+        step_mhz,
+        front.min_mhz(),
+        front.max_mhz(),
+    ) {
         Ok(f) => f,
         Err(e) => return fail(e),
     };
@@ -597,7 +641,26 @@ async fn device_scan(start_mhz: f64, end_mhz: f64, step_mhz: f64) -> Value {
 
     let mut results = Vec::with_capacity(freqs.len());
     for freq in &freqs {
-        if use_mock {
+        if front == sdr::FrontEnd::Rsp1b {
+            match rsp_tcp::capture_iq(
+                "127.0.0.1",
+                rsp_tcp::DEFAULT_PORT,
+                freq * 1e6,
+                &gain,
+                sdr::FFT_SIZE * 2,
+            )
+            .await
+            {
+                Ok((hdr, samples)) => {
+                    let (_, power) = sdr::compute_spectrum(&samples, hdr.sample_rate_hz as f64);
+                    let peak = power.iter().fold(f64::NEG_INFINITY, |a, b| a.max(*b));
+                    results.push(
+                        json!({ "frequency_mhz": freq, "peak_db": (peak * 10.0).round() / 10.0 }),
+                    );
+                }
+                Err(e) => return fail(e),
+            }
+        } else if use_mock {
             if let Ok(mut gen) = sdr::mock_iq() {
                 let samples = gen.generate(sdr::FFT_SIZE * 2);
                 let (_, power) = sdr::compute_spectrum(&samples, sample_rate);
@@ -635,7 +698,13 @@ async fn device_scan(start_mhz: f64, end_mhz: f64, step_mhz: f64) -> Value {
         "status": "scan_complete",
         "scan_parameters": { "start_mhz": start_mhz, "end_mhz": end_mhz, "step_mhz": step_mhz, "steps": freqs.len() },
         "scan_results": results,
-        "source": if use_mock { "synthetic_iq" } else { "rtl_tcp" },
+        "source": if front == sdr::FrontEnd::Rsp1b {
+            "rsp1b"
+        } else if use_mock {
+            "synthetic_iq"
+        } else {
+            "rtl_tcp"
+        },
     })
 }
 
@@ -649,12 +718,42 @@ async fn spectrum_get() -> Value {
         .map(|d| d.sample_rate)
         .unwrap_or(sdr::DEFAULT_SAMPLE_RATE);
 
-    let (samples, source, tuner) = if use_mock {
+    let front = dev_snapshot
+        .as_ref()
+        .map(|d| d.front)
+        .unwrap_or(sdr::FrontEnd::Rtl);
+    let (samples, source, tuner, rate) = if front == sdr::FrontEnd::Rsp1b {
+        let center_hz = dev_snapshot
+            .as_ref()
+            .map(|d| d.center_freq_hz)
+            .unwrap_or(sdr::DEFAULT_CENTER_FREQ_HZ);
+        let gain = dev_snapshot
+            .as_ref()
+            .map(|d| d.gain.clone())
+            .unwrap_or(sdr::Gain::Auto);
+        match rsp_tcp::capture_iq(
+            "127.0.0.1",
+            rsp_tcp::DEFAULT_PORT,
+            center_hz,
+            &gain,
+            sdr::FFT_SIZE * 2,
+        )
+        .await
+        {
+            Ok((hdr, samples)) => (
+                samples,
+                "rsp1b",
+                Some("RSP1B"),
+                hdr.sample_rate_hz as f64,
+            ),
+            Err(e) => return fail(e),
+        }
+    } else if use_mock {
         let samples = match sdr::mock_iq() {
             Ok(mut gen) => gen.generate(sdr::FFT_SIZE * 2),
             Err(e) => return fail(e),
         };
-        (samples, "synthetic_iq", None)
+        (samples, "synthetic_iq", None, sample_rate)
     } else {
         let center_hz = dev_snapshot
             .as_ref()
@@ -679,12 +778,12 @@ async fn spectrum_get() -> Value {
         )
         .await
         {
-            Ok((hdr, samples)) => (samples, "rtl_tcp", Some(hdr.tuner_name())),
+            Ok((hdr, samples)) => (samples, "rtl_tcp", Some(hdr.tuner_name()), sample_rate),
             Err(e) => return fail(e),
         }
     };
 
-    let (freqs, power) = sdr::compute_spectrum(&samples, sample_rate);
+    let (freqs, power) = sdr::compute_spectrum(&samples, rate);
     if let Ok(mut wf) = sdr::waterfall() {
         wf.push(power.clone());
     }

@@ -208,7 +208,27 @@ pub fn start(mode_str: &str) -> Result<Value, DeviceError> {
     let decimation = 5usize;
     let iq_rate_hz = (sample_rate as usize * decimation) as f64;
 
-    let live_conn = match setting {
+    let front = dev_snapshot
+        .as_ref()
+        .map(|d| d.front)
+        .unwrap_or(sdr::FrontEnd::Rtl);
+    let rsp_live = if front == sdr::FrontEnd::Rsp1b {
+        Some(crate::rsp_tcp::open_sync_stream(
+            "127.0.0.1",
+            crate::rsp_tcp::DEFAULT_PORT,
+            center_hz,
+            &gain,
+        )?)
+    } else {
+        None
+    };
+    let rsp_decimation =
+        (crate::rsp_tcp::SAMPLE_RATE_HZ as usize / sample_rate.max(1) as usize).max(1);
+
+    let live_conn = if rsp_live.is_some() {
+        None
+    } else {
+        match setting {
         MockSetting::Enabled => None,
         MockSetting::Auto => rtl_tcp::open_sync_stream(
             &cfg.rtl_host,
@@ -227,17 +247,48 @@ pub fn start(mode_str: &str) -> Result<Value, DeviceError> {
             &gain,
             ppm,
         )?),
+        }
     };
 
-    let (source_label, tuner_name) = match &live_conn {
-        Some((hdr, _)) => ("rtl_tcp".to_string(), Some(hdr.tuner_name().to_string())),
-        None => ("synthetic_iq".to_string(), None),
+    let (source_label, tuner_name) = if rsp_live.is_some() {
+        ("rsp1b".to_string(), Some("RSP1B".to_string()))
+    } else {
+        match &live_conn {
+            Some((hdr, _)) => ("rtl_tcp".to_string(), Some(hdr.tuner_name().to_string())),
+            None => ("synthetic_iq".to_string(), None),
+        }
     };
 
     let stop_flag = Arc::new(AtomicBool::new(false));
     let (pcm_tx, pcm_rx) = mpsc::sync_channel::<Vec<f32>>(16);
 
-    if let Some((_, mut tcp_stream)) = live_conn {
+    if let Some((_, mut tcp_stream)) = rsp_live {
+        let stop_reader = Arc::clone(&stop_flag);
+        let rsp_mode = mode;
+        std::thread::Builder::new()
+            .name("sdrcraft-rsp-audio".to_string())
+            .spawn(move || {
+                let iq_samples = ((sample_rate as usize / 50) * rsp_decimation).max(512);
+                let mut raw = vec![0u8; iq_samples * 4];
+                while !stop_reader.load(Ordering::Relaxed) {
+                    match tcp_stream.read_exact(&mut raw) {
+                        Ok(()) => {
+                            let iq = crate::rsp_tcp::decode_i16_iq(&raw);
+                            let pcm = demod_iq_block(&iq, rsp_mode, rsp_decimation);
+                            if pcm_tx.try_send(pcm).is_err() {}
+                        }
+                        Err(e)
+                            if e.kind() == std::io::ErrorKind::WouldBlock
+                                || e.kind() == std::io::ErrorKind::TimedOut =>
+                        {
+                            continue;
+                        }
+                        Err(_) => break,
+                    }
+                }
+            })
+            .map_err(|e| DeviceError::Protocol(format!("spawn rsp audio thread: {e}")))?;
+    } else if let Some((_, mut tcp_stream)) = live_conn {
         let stop_reader = Arc::clone(&stop_flag);
         std::thread::Builder::new()
             .name("sdrcraft-rtl-audio".to_string())
