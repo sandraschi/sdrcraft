@@ -2,7 +2,11 @@
 
 The RSP1B is the receive-only box for this project: one tuner, 1 kHz to 2 GHz, no gaps. Longwave, medium wave, shortwave, FM, airband, and 1090 MHz are the same radio. It is a 14-bit receiver in a painted steel case, about 98 x 94 x 35 mm and 315 g. The antenna socket is one 50 ohm SMA. Power and data are one USB 2.0 cable with a type B plug on the radio.
 
-SDRCraft does not open this radio. The window's hardware path is an RTL-SDR stick via `rtl_tcp`. Hear the RSP1B in SDRplay's own program, SDRconnect. This note is the first-hour procedure and the limits that matter.
+SDRCraft opens this radio through a helper, `sdrcraft-rsp`. Press Use RSP1B on the spectrum page. The helper loads `sdrplay_api.dll`, claims the RSP1B, and serves 16-bit I/Q on `127.0.0.1:1235`. Tune, spectrum, and audio then use that stream. The slider runs from 0.001 MHz to 2000 MHz.
+
+SDRconnect is still required once. Its installer is where the DLL and the API service come from. Close SDRconnect before Use RSP1B. One program owns the radio. If both are open, SelectDevice fails.
+
+The helper fixes the sample rate at 2 MSPS so the ADC stays 14-bit, with a 1.536 MHz IF bandwidth and IF AGC at 50 Hz. Bias-T stays off. The notch switches are not on this path yet. SDRconnect remains the place for a 10 MHz-wide map, the notches, and Bias-T.
 
 Sources for the numbers below: the RSP1B datasheet (January 2024, still the sheet linked from the product page), SDRplay API specification 3.15 (RSP1B support added January 2024, device id 6), and the SDRconnect download page (current build 1.0.10). SDRplay's own site is the authority if a screen label moves.
 
@@ -149,15 +153,13 @@ SDRCraft can copy a Morse tape, a RTTY tape, and an APRS practice frame. Those t
 
 | Task | Where |
 |---|---|
-| Hear longwave, medium wave, shortwave, FM, airband | SDRconnect, on the RSP1B |
-| See a 10 MHz-wide slice at 14-bit under 6 MSPS | SDRconnect |
-| Decode FT8 or PSK31 from the RSP1B | WSJT-X or fldigi, fed by a virtual audio cable |
-| Spectrum, waterfall, and practice-tape decoders in SDRCraft | Demo IQ, or a live RTL-SDR via `rtl_tcp` |
-| Open the RSP1B from SDRCraft | Not built. The radio does not speak `rtl_tcp`. |
+| Tune and hear the RSP1B from this window | Use RSP1B, then Tune. The helper is `sdrcraft-rsp` on `127.0.0.1:1235`. |
+| Longwave, medium wave, shortwave, FM, airband | Same path. AM is the useful in-window demod. FM broadcast is clearer in SDRconnect (WFM, about 200 kHz). |
+| See a 10 MHz-wide slice, or switch notches and Bias-T | SDRconnect. Close it before returning to this window. |
+| Decode FT8 or PSK31 from the RSP1B | WSJT-X or fldigi, fed by a virtual audio cable from SDRconnect |
+| Practice-tape Morse, RTTY, and APRS in SDRCraft | Still tapes. The report says they are not live. |
 
-A later build can talk to the API service. Until that exists, do not expect a Tune button in this window to move the RSP1B.
-
-For someone writing that build later: API 3.15 says the RSP1B uses the RSP1A parameter block and the RSP1A update reasons. Device id is 6. Bias-T is `rsp1aTunerParams.biasTEnable`, applied with `sdrplay_api_Update_Rsp1a_BiasTControl`. Open the API first, close it last, or the service is left in a bad state. The header and the service must match.
+API 3.15 says the RSP1B uses the RSP1A parameter block and the RSP1A update reasons. Device id is 6. Bias-T is `rsp1aTunerParams.biasTEnable`, applied with `sdrplay_api_Update_Rsp1a_BiasTControl`. The helper leaves that bit off. It opens the API first and, when the listen loop ends, calls Uninit, Release, and Close. The DLL and the service must match. If the helper reads a sample rate other than 2 MHz or a centre other than 200 MHz before it writes anything, it stops. That check is the guard against a wrong struct layout.
 
 ## When it sounds broken
 

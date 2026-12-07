@@ -395,6 +395,7 @@ pub struct SdrApp {
     audio_running: bool,
     live_sweep: bool,
     last_sweep: std::time::Instant,
+    front_rsp: bool,
 }
 
 impl SdrApp {
@@ -483,6 +484,7 @@ impl SdrApp {
             audio_running: false,
             live_sweep: false,
             last_sweep: std::time::Instant::now(),
+            front_rsp: false,
         };
         app.push_log("boot: UI state loaded");
         app.spawn_vault_probe();
@@ -595,6 +597,7 @@ impl SdrApp {
             audio_running: false,
             live_sweep: false,
             last_sweep: std::time::Instant::now(),
+            front_rsp: false,
         }
     }
 
@@ -654,7 +657,25 @@ impl SdrApp {
                 Job::Status(value) => {
                     self.status_json = value.clone();
                     self.show_raw(&value);
-                    self.note("connected to sdrcraft-core (in-process)");
+                    if let Some(front) = value.get("front").and_then(Value::as_str) {
+                        self.front_rsp = front == "rsp1b";
+                    }
+                    if value.get("success").and_then(Value::as_bool) == Some(false) {
+                        self.note(
+                            value
+                                .get("error")
+                                .and_then(Value::as_str)
+                                .unwrap_or("request failed"),
+                        );
+                    } else if let Some(msg) = value.get("message").and_then(Value::as_str) {
+                        if msg.contains("RSP1B") || msg.contains("Frequency set") {
+                            self.note(msg);
+                        } else {
+                            self.note("connected to sdrcraft-core (in-process)");
+                        }
+                    } else {
+                        self.note("connected to sdrcraft-core (in-process)");
+                    }
                 }
                 Job::Devices(value) => {
                     self.devices_json = value.clone();
@@ -791,6 +812,21 @@ impl SdrApp {
                 .map(|a| a.iter().filter_map(Value::as_f64).collect())
                 .unwrap_or_default();
             Job::Spectrum { freqs, power }
+        });
+    }
+
+    fn spawn_front(&mut self, name: &'static str) {
+        self.spawn(move || async move {
+            if name == "rsp1b" {
+                if let Err(err) = ensure_rsp_helper().await {
+                    return Job::Status(serde_json::json!({
+                        "success": false,
+                        "kind": "offline",
+                        "error": err,
+                    }));
+                }
+            }
+            Job::Status(dispatch(Command::DeviceSetFront { name: name.to_string() }).await)
         });
     }
 
@@ -1700,15 +1736,28 @@ impl SdrApp {
         ui.separator();
         ui.horizontal(|ui| {
             ui.label("Center freq (MHz)");
+            let tune_lo = if self.front_rsp { 0.001 } else { 0.5 };
+            let tune_hi = if self.front_rsp { 2000.0 } else { 1766.0 };
             let tune_speed = if self.tune_mhz < 30.0 { 0.001 } else { 0.5 };
             ui.add(
                 egui::DragValue::new(&mut self.tune_mhz)
                     .speed(tune_speed)
-                    .range(0.5..=1766.0),
+                    .range(tune_lo..=tune_hi),
             );
             if ui.button("Tune").clicked() {
                 self.spawn_tune(self.tune_mhz);
             }
+            if ui.button("Use RSP1B").clicked() {
+                self.spawn_front("rsp1b");
+            }
+            if ui.button("Use RTL stick").clicked() {
+                self.spawn_front("rtl");
+            }
+            ui.small(if self.front_rsp {
+                "RSP1B: 0.001-2000 MHz, 16-bit, helper on port 1235"
+            } else {
+                "RTL stick: 0.5-1766 MHz"
+            });
         });
         ui.horizontal(|ui| {
             ui.checkbox(&mut self.gain_auto, "Gain auto");
@@ -2716,6 +2765,67 @@ fn waterfall_view(ui: &mut egui::Ui, rows: &VecDeque<Vec<f32>>) {
 // ---------------------------------------------------------------------------
 // Small JSON field readers (char-boundary safe, no indexing)
 // ---------------------------------------------------------------------------
+
+async fn ensure_rsp_helper() -> Result<(), String> {
+    if rsp_port_open() {
+        return Ok(());
+    }
+    let exe = std::env::current_exe().map_err(|e| format!("cannot find this program: {e}"))?;
+    let dir = exe
+        .parent()
+        .ok_or_else(|| "this program has no folder".to_string())?;
+    let helper = dir.join("sdrcraft-rsp.exe");
+    if !helper.exists() {
+        return Err(
+            "sdrcraft-rsp.exe is not next to SDRCraft. Build the workspace so the RSP1B helper is produced."
+                .to_string(),
+        );
+    }
+    let mut cmd = std::process::Command::new(&helper);
+    cmd.stderr(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("could not start the RSP1B helper: {e}"))?;
+    for _ in 0..40 {
+        if rsp_port_open() {
+            return Ok(());
+        }
+        if let Some(status) = child
+            .try_wait()
+            .map_err(|e| format!("RSP1B helper wait failed: {e}"))?
+        {
+            let mut err = String::new();
+            if let Some(mut stderr) = child.stderr.take() {
+                use std::io::Read;
+                let _ = stderr.read_to_string(&mut err);
+            }
+            let detail = err.trim();
+            if detail.is_empty() {
+                return Err(format!("RSP1B helper exited ({status})"));
+            }
+            return Err(detail.to_string());
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    Err("RSP1B helper did not open port 1235. Install SDRconnect so sdrplay_api.dll and its service are present.".to_string())
+}
+
+fn rsp_port_open() -> bool {
+    let addr = format!("127.0.0.1:{}", sdrcraft_core::rsp_tcp::DEFAULT_PORT);
+    std::net::TcpStream::connect_timeout(
+        &addr
+            .parse()
+            .unwrap_or(std::net::SocketAddr::from(([127, 0, 0, 1], 1235))),
+        std::time::Duration::from_millis(200),
+    )
+    .is_ok()
+}
 
 fn str_field(value: &Value, key: &str) -> String {
     value
