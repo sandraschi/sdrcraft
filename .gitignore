@@ -20,3 +20,7 @@ CHANGELOG.local.md
 /dist/
 *.zip
 *.mcpb
+
+# editor and agent backup files
+*.bak-*
+*.bak_*
