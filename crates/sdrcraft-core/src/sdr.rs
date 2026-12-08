@@ -279,11 +279,7 @@ pub fn scan_plan_in(
     min_mhz: f64,
     max_mhz: f64,
 ) -> Result<Vec<f64>, DeviceError> {
-    if !start_mhz.is_finite()
-        || !end_mhz.is_finite()
-        || start_mhz < min_mhz
-        || end_mhz > max_mhz
-    {
+    if !start_mhz.is_finite() || !end_mhz.is_finite() || start_mhz < min_mhz || end_mhz > max_mhz {
         return Err(DeviceError::InvalidInput(format!(
             "Frequency range {start_mhz:.1}-{end_mhz:.1} MHz exceeds front-end limits ({min_mhz}-{max_mhz} MHz)"
         )));

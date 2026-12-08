@@ -7,7 +7,7 @@
 
 use std::collections::VecDeque;
 use std::env;
-use std::ffi::{CStr, c_void};
+use std::ffi::{c_void, CStr};
 use std::io::{ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::ExitCode;
@@ -274,7 +274,10 @@ fn run() -> Result<(), String> {
     let opened = unsafe { (api.lock)() };
     if opened != 0 {
         unsafe { (api.close)() };
-        return Err(format!("sdrplay_api_LockDeviceApi: {}", api_err(&api, opened)));
+        return Err(format!(
+            "sdrplay_api_LockDeviceApi: {}",
+            api_err(&api, opened)
+        ));
     }
     let mut devices = [DeviceT::zero(); 8];
     let mut count = 0u32;
@@ -286,7 +289,8 @@ fn run() -> Result<(), String> {
         }
         return Err(format!("sdrplay_api_GetDevices: {}", api_err(&api, listed)));
     }
-    let Some(index) = (0..count as usize).find(|i| devices.get(*i).is_some_and(|d| d.hw_ver == HW_RSP1B))
+    let Some(index) =
+        (0..count as usize).find(|i| devices.get(*i).is_some_and(|d| d.hw_ver == HW_RSP1B))
     else {
         let seen = describe_devices(&devices, count);
         unsafe {
@@ -327,7 +331,10 @@ fn run() -> Result<(), String> {
     let got = unsafe { (api.get_params)(handle, &mut params) };
     if got != 0 || params.is_null() {
         unsafe { (api.close)() };
-        return Err(format!("sdrplay_api_GetDeviceParams: {}", api_err(&api, got)));
+        return Err(format!(
+            "sdrplay_api_GetDeviceParams: {}",
+            api_err(&api, got)
+        ));
     }
     let (dev_params, channel) = unsafe {
         let params_ref = &*params;
@@ -403,7 +410,8 @@ fn serve_client(
         let mut cmd = [0u8; 8];
         match stream.read_exact(&mut cmd) {
             Ok(()) => apply_cmd(&cmd, api, handle, dev_params, channel),
-            Err(err) if err.kind() == ErrorKind::TimedOut || err.kind() == ErrorKind::WouldBlock => {}
+            Err(err)
+                if err.kind() == ErrorKind::TimedOut || err.kind() == ErrorKind::WouldBlock => {}
             Err(_) => break,
         }
         let chunk = take_chunk(4096);
@@ -556,12 +564,9 @@ fn open_library() -> Result<Library, String> {
 }
 
 unsafe fn load_sym<T: Copy>(lib: &Library, name: &[u8]) -> Result<T, String> {
-    let sym = lib.get(name).map_err(|err| {
-        format!(
-            "missing export {}: {err}",
-            String::from_utf8_lossy(name)
-        )
-    })?;
+    let sym = lib
+        .get(name)
+        .map_err(|err| format!("missing export {}: {err}", String::from_utf8_lossy(name)))?;
     Ok(*sym)
 }
 

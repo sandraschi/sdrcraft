@@ -229,24 +229,24 @@ pub fn start(mode_str: &str) -> Result<Value, DeviceError> {
         None
     } else {
         match setting {
-        MockSetting::Enabled => None,
-        MockSetting::Auto => rtl_tcp::open_sync_stream(
-            &cfg.rtl_host,
-            cfg.rtl_port,
-            center_hz,
-            iq_rate_hz,
-            &gain,
-            ppm,
-        )
-        .ok(),
-        MockSetting::Disabled => Some(rtl_tcp::open_sync_stream(
-            &cfg.rtl_host,
-            cfg.rtl_port,
-            center_hz,
-            iq_rate_hz,
-            &gain,
-            ppm,
-        )?),
+            MockSetting::Enabled => None,
+            MockSetting::Auto => rtl_tcp::open_sync_stream(
+                &cfg.rtl_host,
+                cfg.rtl_port,
+                center_hz,
+                iq_rate_hz,
+                &gain,
+                ppm,
+            )
+            .ok(),
+            MockSetting::Disabled => Some(rtl_tcp::open_sync_stream(
+                &cfg.rtl_host,
+                cfg.rtl_port,
+                center_hz,
+                iq_rate_hz,
+                &gain,
+                ppm,
+            )?),
         }
     };
 

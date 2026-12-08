@@ -826,7 +826,12 @@ impl SdrApp {
                     }));
                 }
             }
-            Job::Status(dispatch(Command::DeviceSetFront { name: name.to_string() }).await)
+            Job::Status(
+                dispatch(Command::DeviceSetFront {
+                    name: name.to_string(),
+                })
+                .await,
+            )
         });
     }
 

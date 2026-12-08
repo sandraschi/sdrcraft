@@ -10,11 +10,11 @@ pub mod audio;
 pub mod bridge;
 pub mod creds;
 pub mod decode;
-pub mod rsp_tcp;
 pub mod error;
 pub mod import;
 pub mod llm;
 pub mod online;
+pub mod rsp_tcp;
 pub mod rtl_tcp;
 pub mod sdr;
 pub mod stations;
@@ -180,28 +180,31 @@ pub async fn dispatch(cmd: Command) -> Value {
                 .map(|dev| dev.front)
                 .unwrap_or(sdr::FrontEnd::Rtl);
             match sdr::validate_frequency_for(front, mhz) {
-            Ok(v) => {
-                if let Ok(mut dev) = sdr::device() {
-                    dev.center_freq_hz = v * 1e6;
-                    let path = match front {
+                Ok(v) => {
+                    if let Ok(mut dev) = sdr::device() {
+                        dev.center_freq_hz = v * 1e6;
+                        let path = match front {
                         sdr::FrontEnd::Rsp1b => " RSP1B.",
                         sdr::FrontEnd::Rtl if v < 24.0 => {
                             " RTL-SDR Blog v4 direct sampling. A plain R820T2 stick still starts at 24 MHz."
                         }
                         sdr::FrontEnd::Rtl => "",
                     };
-                    let info =
-                        sdr::device_info_json(&dev, true, dev.mock == import::MockSetting::Enabled);
-                    ok(
-                        json!({ "success": true, "message": format!("Frequency set to {v:.3} MHz.{path}"), "device": info }),
-                    )
-                } else {
-                    fail(DeviceError::Protocol(
-                        "device state lock poisoned".to_string(),
-                    ))
+                        let info = sdr::device_info_json(
+                            &dev,
+                            true,
+                            dev.mock == import::MockSetting::Enabled,
+                        );
+                        ok(
+                            json!({ "success": true, "message": format!("Frequency set to {v:.3} MHz.{path}"), "device": info }),
+                        )
+                    } else {
+                        fail(DeviceError::Protocol(
+                            "device state lock poisoned".to_string(),
+                        ))
+                    }
                 }
-            }
-            Err(e) => fail(e),
+                Err(e) => fail(e),
             }
         }
         Command::DeviceSetFront { name } => match sdr::FrontEnd::parse(&name) {
@@ -740,12 +743,7 @@ async fn spectrum_get() -> Value {
         )
         .await
         {
-            Ok((hdr, samples)) => (
-                samples,
-                "rsp1b",
-                Some("RSP1B"),
-                hdr.sample_rate_hz as f64,
-            ),
+            Ok((hdr, samples)) => (samples, "rsp1b", Some("RSP1B"), hdr.sample_rate_hz as f64),
             Err(e) => return fail(e),
         }
     } else if use_mock {
