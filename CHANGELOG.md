@@ -1,5 +1,11 @@
 # CHANGELOG - sdrcraft
 
+## 0.2.1 - 2026-12-08
+
+Changes since v0.2.0 (commit subjects, newest first):
+
+- Maintenance release: rebuilt from current main with refreshed screenshots and the owner's manual (PDF + EPUB). No functional changes since v0.2.0.
+
 ## v0.2.0 - 2026-12-03 - Live rtl_tcp audio relay, spectrum UX, DecodeText, and RSP1B/Signal Atlas docs
 
 - **Live `rtl_tcp` Audio Relay**: Added `rtl_tcp::open_sync_stream` and wired live `rtl_tcp` IQ streaming into `audio.rs` (`cpal` FM/AM demodulator + bounded PCM queue) with `MockIq` fallback.

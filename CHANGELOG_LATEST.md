@@ -1,3 +1,21 @@
+# SDRCraft v0.2.1
+
+Changes since v0.2.0:
+
+- Maintenance release: rebuilt from current main with refreshed screenshots and the owner's manual (PDF + EPUB). No functional changes since v0.2.0.
+
+## Install
+
+Download the per-user `sdrcraft-0.2.1-setup.exe` (no admin rights, adds a
+Start Menu entry and an uninstaller) or the plain `.exe` files below.
+`SHA256SUMS.txt` lists the checksums. The owner's manual is attached as PDF
+(print, A5) and EPUB (phone, tablet, e-reader). The exes are unsigned:
+Windows SmartScreen may ask, choose "More info" then "Run anyway".
+
+---
+
+_Previous release notes, kept for reference (full history in CHANGELOG.md):_
+
 # v0.2.0 - 2026-12-03
 
 - **Live `rtl_tcp` Audio Relay (`cpal`)**: Added `rtl_tcp::open_sync_stream` and wired live u8 IQ streaming from `rtl_tcp` into the `cpal` FM/AM audio relay via a non-blocking producer thread + bounded PCM channel (with clean `MockIq` fallback in Demo/Auto mode).

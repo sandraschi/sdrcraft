@@ -1,6 +1,6 @@
 [package]
 name = "sdrcraft-app"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "L3 egui desktop app calling sdrcraft-core in-process (Phase-1 scaffold; domain tabs land in Phase 4)"
 license = "MIT"

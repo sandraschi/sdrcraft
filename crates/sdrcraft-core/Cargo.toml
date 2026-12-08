@@ -1,6 +1,6 @@
 [package]
 name = "sdrcraft-core"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "L1 SDR domain drivers + Command::dispatch bus (Phase-1 scaffold; protocol lands in Phase 2)"
 license = "MIT"
