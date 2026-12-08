@@ -1,5 +1,7 @@
 # SDRCraft
 
+> **Owner's Manual (Read on iPhone / Tablet / Desktop)**: Download the [**EPUB 3 e-book**](https://github.com/sandraschi/sdrcraft/releases/download/v0.2.1/sdrcraft-manual-v0.2.1.epub) (Apple Books, Kindle, Kobo, Calibre) or the [**Print-Ready A5 PDF**](https://github.com/sandraschi/sdrcraft/releases/download/v0.2.1/sdrcraft-manual-v0.2.1.pdf) ([source files](docs/booklet/)).
+
 Receive-only desktop radio workstation in pure Rust (`sdrcraft-core`, `sdrcraft-mcp`, `sdrcraft-app`). Replaces `rust-sdr-mcp` (which converted the Python `sdr-mcp` server). There is no path dependency on either source repo. The binary does not transmit.
 
 ## Feature Matrix
