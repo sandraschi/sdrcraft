@@ -4,13 +4,37 @@
 
 SDRCraft listens. Plug in an RTL-SDR stick, or start with no hardware: mock mode still draws a spectrum and a waterfall. Launch with `start.ps1`. The left sidebar is the page list. View, then Dark or Light, switches the theme. View, then English or Deutsch, switches the few labels that are translated.
 
+### First steps
+
+1. **Start it** with `start.ps1`. With no stick plugged in you get the demo device (mock mode).
+2. **Look at the spectrum and the waterfall.** In mock mode they are drawn from demo data.
+3. **Plug in a stick** and put it at a window on a USB extension, not behind the laptop.
+4. **Tune a local FM station** (somewhere in 88-108 MHz) to check the radio works.
+5. **Pick from the station list** or search online stations (radio-browser.info).
+
 ## Functions
 
 Spectrum, waterfall, the seeded station list, and Radio Browser search all go through the same command bus the CLI and the MCP server use. Chat sends a prompt only after a model name is filled in. An empty model shows "no model selected" and does not call out.
 
+- **Receive only**: tune, set gain, scan a range, tune a preset by callsign or name.
+- **Spectrum and waterfall**, live from a stick or from demo data.
+- **Station list** (seeded) and **online search** of internet streams.
+- **Listen page**: Morse, RTTY and APRS practice copies (not live yet).
+- **RSP1B support** through `sdrcraft-rsp` on 127.0.0.1:1235.
+- **Chat** with a local or cloud model you choose.
+
 ## Usage
 
 CLI: `sdrcraft-mcp status` prints JSON. MCP: `sdrcraft-mcp mcp-stdio`. The window smoke check is `sdrcraft --smoke`. Commands, then Refresh status, asks the core for liveness without a dongle.
+
+### In the window
+
+Set the frequency to a local FM station, press Tune, and watch its peak in the spectrum.
+
+### MCP tools
+
+Agents get tools such as `sdr.list_devices`, `sdr.device_status`, `sdr.set_frequency`,
+`sdr.set_gain`, `sdr.tune_preset` and `sdr.scan` (at most 100 steps).
 
 ## Below 24 MHz
 
@@ -58,6 +82,33 @@ After that, antennas scale with the wavelength you care about. A two-rod dipole 
 
 A thumb-stick cannot transmit. Larger USB boxes (HackRF, Pluto, LimeSDR Mini) can, and a ham license still applies on amateur bands. That path is not in this binary. If you are going somewhere with no cellular and no satellite terminal, carry a registered 406 MHz personal locator beacon. The note is `docs/TRANSMIT_BOXES_AND_BEACONS.md`.
 
+- Move the stick away from the computer first; most "no signal" is the whip and the noise.
+- Below 24 MHz, read the Below 24 MHz section before buying anything.
+- Only one program owns the radio: close SDRconnect before Use RSP1B.
+- For FT8, PSK31 and JS8, use fldigi or WSJT-X; this app does not decode them.
+- `docs/SIGNAL_ATLAS.md` explains what the signals you see are.
+
 ## Other Crafts
 
 SDRCraft sits beside the other desktop craft apps (DJCraft, GisCraft, and the rest of the workshop). It does not share their crates. Feedback for the community beta belongs on the ArtCraft Discord once the repo is public.
+
+- No data is exchanged with other crafts yet (as of 2026-12-13).
+
+## Common Pitfalls & Safety
+
+- **Listening is not always legal.** Encrypted services (police TETRA, pay TV, private
+  Meshtastic channels) stay encrypted; breaking that encryption is a crime, and this app will not
+  try. See Police and TV.
+- **Mock mode looks real.** Without a stick the spectrum and waterfall are demo data; the device
+  shows as MOCK-0001.
+- **The Listen page copies are practice, not live**: the stick's audio is not in the window yet.
+- **Bias-T stays off.** Turn it on only for an antenna or amplifier that needs power from the
+  radio.
+- **Chat with a cloud model** sends your prompt to that provider. Local Ollama or LM Studio stays
+  on your machine.
+- **Online search** queries radio-browser.info over the internet.
+
+## Planned Extensions
+
+No roadmap file in this repo (as of 2026-12-13). Named in the guide as not there yet: live audio
+from the stick in the window, and the RSP1B notch switches (they are in SDRconnect).
