@@ -244,16 +244,34 @@ impl SdrApp {
     }
 
     pub(super) fn page_spectrum(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Spectrum");
-        ui.small("2048-pt power spectrum in dB, centered on the tuned frequency.");
+        let tune_lo = if self.front_rsp { 0.001 } else { 0.5 };
+        let tune_hi = if self.front_rsp { 2000.0 } else { 1766.0 };
+
+        // Top RF Instrument Bar: Segmented VFO + Live S-Meter
+        let peak_db = spectrum_peak(&self.spectrum_freqs, &self.spectrum_power)
+            .map(|(db, _)| db)
+            .unwrap_or(-95.0);
+        let noise_floor_db = panadapter::estimate_noise_floor(&self.spectrum_power);
+        ui.horizontal_wrapped(|ui| {
+            if let Some(new_mhz) = panadapter::draw_vfo_readout(ui, self.tune_mhz, tune_lo, tune_hi)
+            {
+                self.tune_mhz = new_mhz;
+                self.spawn_tune(new_mhz);
+                self.spawn_spectrum();
+            }
+            panadapter::draw_s_meter(ui, peak_db, noise_floor_db);
+        });
+        ui.add_space(4.0);
+
+        // Sweep, Peak Hold, Band Plan, Colormap & Dynamic Range Bar
         ui.horizontal_wrapped(|ui| {
             if ui.button(self.tr("ui.spectrum.refresh")).clicked() {
                 self.spawn_spectrum();
             }
             let sweep_label = if self.live_sweep {
-                "Stop Live Sweep"
+                self.tr("ui.panadapter.stop_sweep")
             } else {
-                "Start Live Sweep"
+                self.tr("ui.panadapter.start_sweep")
             };
             if ui.button(sweep_label).clicked() {
                 self.live_sweep = !self.live_sweep;
@@ -262,38 +280,160 @@ impl SdrApp {
                     self.spawn_spectrum();
                 }
             }
-            ui.small(format!("{} bins", self.spectrum_power.len()));
-            if let Some((peak_db, peak_hz)) =
-                spectrum_peak(&self.spectrum_freqs, &self.spectrum_power)
+            let peak_lbl = self.tr("ui.panadapter.peak_hold");
+            ui.checkbox(&mut self.show_peak_hold, peak_lbl);
+            if ui
+                .small_button(self.tr("ui.panadapter.clear_peak"))
+                .clicked()
             {
-                ui.small(format!("peak {peak_db:.1} dB @ {peak_hz:.0} Hz offset"));
+                self.peak_hold.clear();
+            }
+            let band_lbl = self.tr("ui.panadapter.band_plan");
+            ui.checkbox(&mut self.show_band_plan, band_lbl);
+
+            // Colormap selector
+            egui::ComboBox::from_id_salt("wf_colormap")
+                .selected_text(self.colormap.label())
+                .width(96.0)
+                .show_ui(ui, |ui| {
+                    for map in panadapter::WaterfallColormap::ALL {
+                        if ui
+                            .selectable_value(&mut self.colormap, *map, map.label())
+                            .changed()
+                        {
+                            self.wf_dirty = true;
+                        }
+                    }
+                });
+
+            ui.small("dB:");
+            if ui
+                .add(
+                    egui::DragValue::new(&mut self.wf_min_db)
+                        .speed(1.0)
+                        .range(-130.0..=-20.0)
+                        .suffix(" min"),
+                )
+                .changed()
+            {
+                self.wf_dirty = true;
+            }
+            if ui
+                .add(
+                    egui::DragValue::new(&mut self.wf_max_db)
+                        .speed(1.0)
+                        .range(-80.0..=10.0)
+                        .suffix(" max"),
+                )
+                .changed()
+            {
+                self.wf_dirty = true;
+            }
+            if ui
+                .small_button(self.tr("ui.panadapter.auto_range"))
+                .clicked()
+            {
+                let nf = panadapter::estimate_noise_floor(&self.spectrum_power) as f32;
+                let pk = peak_db as f32;
+                self.wf_min_db = (nf - 8.0).clamp(-130.0, -30.0);
+                self.wf_max_db = (pk + 10.0).max(self.wf_min_db + 25.0).min(10.0);
+                self.wf_dirty = true;
             }
         });
+
+        // Quick Tune, Passband & Step Row
         ui.horizontal_wrapped(|ui| {
-            ui.small("Quick tune:");
-            for (label, mhz) in [
-                ("98.0 FM", 98.0),
-                ("125.0 Air", 125.0),
-                ("144.8 APRS", 144.8),
-                ("145.5 2m", 145.5),
-                ("1090 ADS-B", 1090.0),
-                ("7.074 FT8", 7.074),
-                ("14.074 FT8", 14.074),
-                ("5.975 SW", 5.975),
+            ui.small("Bands:");
+            for (label, mhz, pb_khz) in [
+                ("98.0 FM", 98.0, 150.0),
+                ("125.0 Air", 125.0, 10.0),
+                ("144.8 APRS", 144.8, 12.5),
+                ("145.5 2m", 145.5, 12.5),
+                ("446.0 PMR", 446.00625, 12.5),
+                ("1090 ADS-B", 1090.0, 200.0),
+                ("7.074 FT8", 7.074, 2.7),
+                ("14.074 FT8", 14.074, 2.7),
+                ("5.975 SW", 5.975, 10.0),
             ] {
                 if ui.small_button(label).clicked() {
                     self.tune_mhz = mhz;
+                    self.passband_khz = pb_khz;
                     self.spawn_tune(mhz);
                     self.spawn_spectrum();
                 }
             }
+            ui.separator();
+            ui.small("BW:");
+            for (label, khz) in [
+                ("WFM", 150.0),
+                ("NFM", 12.5),
+                ("AM", 10.0),
+                ("SSB", 2.7),
+                ("CW", 0.5),
+            ] {
+                if ui
+                    .selectable_label((self.passband_khz - khz).abs() < 0.1, label)
+                    .clicked()
+                {
+                    self.passband_khz = khz;
+                }
+            }
+            ui.separator();
+            ui.small("Step:");
+            for (label, khz) in [
+                ("1k", 1.0),
+                ("5k", 5.0),
+                ("12.5k", 12.5),
+                ("25k", 25.0),
+                ("100k", 100.0),
+            ] {
+                if ui
+                    .selectable_label((self.tune_step_khz - khz).abs() < 0.05, label)
+                    .clicked()
+                {
+                    self.tune_step_khz = khz;
+                }
+            }
         });
-        spectrum_canvas(ui, &self.spectrum_freqs, &self.spectrum_power);
+
+        // Sync GPU waterfall texture when rows/colormap/range changed
+        if self.wf_dirty {
+            panadapter::sync_waterfall_texture(
+                ui.ctx(),
+                &mut self.wf_texture,
+                &self.waterfall_rows,
+                self.colormap,
+                self.wf_min_db,
+                self.wf_max_db,
+            );
+            self.wf_dirty = false;
+        }
+
+        // Unified Interactive Panadapter (Spectrum + Synchronized GPU Waterfall)
+        if let Some(new_mhz) = panadapter::draw_panadapter(
+            ui,
+            &self.spectrum_freqs,
+            &self.spectrum_power,
+            &self.peak_hold,
+            self.show_peak_hold,
+            self.show_band_plan,
+            self.tune_mhz,
+            self.passband_khz,
+            self.tune_step_khz,
+            tune_lo,
+            tune_hi,
+            self.wf_min_db,
+            self.wf_max_db,
+            self.wf_texture.as_ref(),
+            self.waterfall_rows.len(),
+        ) {
+            self.tune_mhz = new_mhz;
+            self.spawn_tune(new_mhz);
+            self.spawn_spectrum();
+        }
         ui.separator();
         ui.horizontal(|ui| {
             ui.label(self.tr("ui.spectrum.center_freq"));
-            let tune_lo = if self.front_rsp { 0.001 } else { 0.5 };
-            let tune_hi = if self.front_rsp { 2000.0 } else { 1766.0 };
             let tune_speed = if self.tune_mhz < 30.0 { 0.001 } else { 0.5 };
             ui.add(
                 egui::DragValue::new(&mut self.tune_mhz)
@@ -369,15 +509,15 @@ impl SdrApp {
 
     pub(super) fn page_waterfall(&mut self, ui: &mut egui::Ui) {
         ui.heading("Waterfall");
-        ui.small("Scrolling signal history, newest at the bottom (60 rows kept).");
-        ui.horizontal(|ui| {
+        ui.small("GPU-textured scrolling signal history, newest at the top (up to 200 rows).");
+        ui.horizontal_wrapped(|ui| {
             if ui.button(self.tr("ui.waterfall.refresh_row")).clicked() {
                 self.spawn_spectrum();
             }
             let sweep_label = if self.live_sweep {
-                "Stop Live Sweep"
+                self.tr("ui.panadapter.stop_sweep")
             } else {
-                "Start Live Sweep"
+                self.tr("ui.panadapter.start_sweep")
             };
             if ui.button(sweep_label).clicked() {
                 self.live_sweep = !self.live_sweep;
@@ -388,10 +528,50 @@ impl SdrApp {
             }
             if ui.button("Clear").clicked() {
                 self.waterfall_rows.clear();
+                self.wf_dirty = true;
             }
+            egui::ComboBox::from_id_salt("wf_page_colormap")
+                .selected_text(self.colormap.label())
+                .width(96.0)
+                .show_ui(ui, |ui| {
+                    for map in panadapter::WaterfallColormap::ALL {
+                        if ui
+                            .selectable_value(&mut self.colormap, *map, map.label())
+                            .changed()
+                        {
+                            self.wf_dirty = true;
+                        }
+                    }
+                });
             ui.small(format!("{} rows", self.waterfall_rows.len()));
         });
-        waterfall_view(ui, &self.waterfall_rows);
+        if self.wf_dirty {
+            panadapter::sync_waterfall_texture(
+                ui.ctx(),
+                &mut self.wf_texture,
+                &self.waterfall_rows,
+                self.colormap,
+                self.wf_min_db,
+                self.wf_max_db,
+            );
+            self.wf_dirty = false;
+        }
+        let width = ui.available_width().max(320.0);
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 420.0), egui::Sense::hover());
+        let p = ui.painter_at(rect);
+        p.rect_filled(rect, 6.0, egui::Color32::from_rgb(4, 7, 14));
+        if let (Some(tex), true) = (self.wf_texture.as_ref(), !self.waterfall_rows.is_empty()) {
+            let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+            p.image(tex.id(), rect.shrink(2.0), uv, egui::Color32::WHITE);
+        } else {
+            p.text(
+                rect.center(),
+                egui::Align2::CENTER_CENTER,
+                "No rows yet - click Refresh or Start Live Sweep",
+                egui::FontId::monospace(12.0),
+                SLATE,
+            );
+        }
     }
 }
 
@@ -409,6 +589,7 @@ pub(super) fn spectrum_peak(freqs: &[f64], power: &[f64]) -> Option<(f64, f64)> 
 }
 
 /// Spectrum polyline + dB grid + area fill + peak marker + hover crosshair.
+#[cfg(test)]
 pub(super) fn spectrum_canvas(ui: &mut egui::Ui, freqs: &[f64], power: &[f64]) {
     let (rect, response) = ui.allocate_exact_size(
         egui::vec2(ui.available_width().max(200.0), 220.0),
@@ -536,72 +717,8 @@ pub(super) fn spectrum_canvas(ui: &mut egui::Ui, freqs: &[f64], power: &[f64]) {
     }
 }
 
-/// Heat color ramp for waterfall cells (deep blue to cyan to amber).
-pub(super) fn heat_color(t: f32) -> egui::Color32 {
-    let t = t.clamp(0.0, 1.0);
-    if t < 0.5 {
-        let k = t * 2.0;
-        egui::Color32::from_rgb(0, (80.0 + 130.0 * k) as u8, (120.0 + 120.0 * k) as u8)
-    } else {
-        let k = (t - 0.5) * 2.0;
-        egui::Color32::from_rgb(
-            (40.0 + 215.0 * k) as u8,
-            (210.0 + 20.0 * k) as u8,
-            (240.0 - 160.0 * k) as u8,
-        )
-    }
-}
-
-/// Waterfall as painted rects (no texture crate needed): newest row at the
-/// bottom, 64 columns, up to 60 rows.
-pub(super) fn waterfall_view(ui: &mut egui::Ui, rows: &VecDeque<Vec<f32>>) {
-    const COLS: usize = 64;
-    let (rect, _) = ui.allocate_exact_size(
-        egui::vec2(ui.available_width().max(200.0), 260.0),
-        egui::Sense::hover(),
-    );
-    let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 6.0, egui::Color32::BLACK);
-    painter.rect_stroke(
-        rect,
-        6.0,
-        egui::Stroke::new(1.0, egui::Color32::from_rgb(38, 70, 96)),
-        egui::StrokeKind::Inside,
-    );
-    if rows.is_empty() {
-        painter.text(
-            rect.center(),
-            egui::Align2::CENTER_CENTER,
-            "No rows yet - Refresh",
-            egui::FontId::monospace(13.0),
-            SLATE,
-        );
-        return;
-    }
-    let kept: Vec<&Vec<f32>> = rows.iter().rev().take(60).collect();
-    let row_h = rect.height() / 60.0;
-    let col_w = rect.width() / COLS as f32;
-    for (r, row) in kept.iter().enumerate() {
-        if row.is_empty() {
-            continue;
-        }
-        for c in 0..COLS {
-            let idx = c * row.len() / COLS;
-            let t = row.get(idx).copied().unwrap_or(0.0);
-            let cell = egui::Rect::from_min_size(
-                egui::pos2(
-                    rect.left() + c as f32 * col_w,
-                    rect.bottom() - (r + 1) as f32 * row_h,
-                ),
-                egui::vec2(col_w + 0.5, row_h + 0.5),
-            );
-            painter.rect_filled(cell, 0.0, heat_color(t));
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------
-// Small JSON field readers (char-boundary safe, no indexing)
+// RSP1B helper launcher
 // ---------------------------------------------------------------------------
 
 pub(super) async fn ensure_rsp_helper() -> Result<(), String> {

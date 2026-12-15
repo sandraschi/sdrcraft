@@ -83,24 +83,24 @@ impl SdrApp {
                     self.note("device list refreshed");
                 }
                 Job::Spectrum { freqs, power } => {
-                    // Feed the waterfall history (newest at the bottom).
+                    // Store 256-bin raw dBFS row for live colormap + dynamic range re-rendering.
                     let row: Vec<f32> = if power.is_empty() {
                         Vec::new()
                     } else {
-                        let step = (power.len() / 64).max(1);
-                        power
-                            .iter()
-                            .step_by(step)
-                            .map(|db| ((db + 120.0) / 120.0).clamp(0.0, 1.0) as f32)
-                            .collect()
+                        let step = (power.len() / 256).max(1);
+                        power.iter().step_by(step).map(|&db| db as f32).collect()
                     };
-                    self.waterfall_rows.push_back(row);
-                    while self.waterfall_rows.len() > 60 {
-                        self.waterfall_rows.pop_front();
+                    if !row.is_empty() {
+                        self.waterfall_rows.push_back(row);
+                        while self.waterfall_rows.len() > panadapter::WATERFALL_MAX_ROWS {
+                            self.waterfall_rows.pop_front();
+                        }
+                        self.wf_dirty = true;
                     }
+                    panadapter::update_peak_hold(&mut self.peak_hold, &power);
                     self.spectrum_freqs = freqs;
                     self.spectrum_power = power;
-                    self.note("spectrum refreshed (Demo synthetic IQ)");
+                    self.note("spectrum refreshed");
                 }
                 Job::Stations(value) => {
                     self.stations_json = value.clone();

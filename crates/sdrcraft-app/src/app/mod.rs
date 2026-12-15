@@ -27,6 +27,7 @@ mod menu;
 mod pages_aux;
 mod pages_library;
 mod pages_rf;
+mod panadapter;
 mod theme;
 
 use pages_rf::ensure_rsp_helper;
@@ -135,6 +136,16 @@ pub struct SdrApp {
     health_json: Value,
     spectrum_freqs: Vec<f64>,
     spectrum_power: Vec<f64>,
+    peak_hold: Vec<f64>,
+    show_peak_hold: bool,
+    show_band_plan: bool,
+    colormap: panadapter::WaterfallColormap,
+    wf_min_db: f32,
+    wf_max_db: f32,
+    wf_texture: Option<egui::TextureHandle>,
+    wf_dirty: bool,
+    tune_step_khz: f64,
+    passband_khz: f64,
     waterfall_rows: VecDeque<Vec<f32>>,
     stations_json: Value,
     stations_query: String,
@@ -235,6 +246,16 @@ impl SdrApp {
             health_json: Value::Null,
             spectrum_freqs: Vec::new(),
             spectrum_power: Vec::new(),
+            peak_hold: Vec::new(),
+            show_peak_hold: true,
+            show_band_plan: true,
+            colormap: panadapter::WaterfallColormap::Turbo,
+            wf_min_db: -100.0,
+            wf_max_db: -15.0,
+            wf_texture: None,
+            wf_dirty: true,
+            tune_step_khz: 25.0,
+            passband_khz: 150.0,
             waterfall_rows: VecDeque::new(),
             stations_json: Value::Null,
             stations_query: "BBC".to_string(),
@@ -358,6 +379,16 @@ impl SdrApp {
             health_json: Value::Null,
             spectrum_freqs: Vec::new(),
             spectrum_power: Vec::new(),
+            peak_hold: Vec::new(),
+            show_peak_hold: true,
+            show_band_plan: true,
+            colormap: panadapter::WaterfallColormap::Turbo,
+            wf_min_db: -100.0,
+            wf_max_db: -15.0,
+            wf_texture: None,
+            wf_dirty: true,
+            tune_step_khz: 25.0,
+            passband_khz: 150.0,
             waterfall_rows: VecDeque::new(),
             stations_json: Value::Null,
             stations_query: String::new(),
@@ -637,6 +668,7 @@ mod parity_tests {
             ("jobs.rs", include_str!("jobs.rs")),
             ("menu.rs", include_str!("menu.rs")),
             ("pages_rf.rs", include_str!("pages_rf.rs")),
+            ("panadapter.rs", include_str!("panadapter.rs")),
             ("pages_library.rs", include_str!("pages_library.rs")),
             ("pages_aux.rs", include_str!("pages_aux.rs")),
         ];

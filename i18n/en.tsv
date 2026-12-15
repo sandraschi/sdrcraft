@@ -170,3 +170,11 @@
 @id	ui.spectrum.gain_auto	Gain auto
 @id	ui.spectrum.set_gain	Set gain
 @id	ui.waterfall.refresh_row	Refresh (adds a row)
+
+# Panadapter controls.
+@id	ui.panadapter.start_sweep	Start Live Sweep
+@id	ui.panadapter.stop_sweep	Stop Live Sweep
+@id	ui.panadapter.peak_hold	Peak Hold
+@id	ui.panadapter.clear_peak	Clear Peak
+@id	ui.panadapter.band_plan	Band Plan
+@id	ui.panadapter.auto_range	Auto dB
