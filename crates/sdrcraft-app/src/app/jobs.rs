@@ -362,6 +362,10 @@ impl SdrApp {
         });
     }
 
+    pub(super) fn spawn_bookmarks_export(&mut self) {
+        self.spawn(move || async move { Job::Status(dispatch(Command::BookmarksExport).await) });
+    }
+
     pub(super) fn spawn_decode_live(&mut self) {
         self.spawn(move || async move {
             Job::Decode(

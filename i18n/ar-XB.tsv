@@ -207,3 +207,10 @@
 # Bundled skills.
 @id	sdr.skill_read	[RTL: List bundled Agent Skills or read a skill body]
 @id	ui.help.bundled_skills	[RTL: Bundled Skills...]
+
+# Onboarding and CSV export.
+@id	sdr.bookmarks_export	[RTL: Export saved user frequency bookmarks to CSV]
+@id	ui.bookmark.export_csv	[RTL: Export CSV]
+@id	ui.onboarding.open_panadapter	[RTL: Open Live Panadapter]
+@id	ui.onboarding.open_help	[RTL: Get Started Guide]
+@id	ui.onboarding.dismiss	[RTL: Dismiss]

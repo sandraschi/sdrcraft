@@ -344,6 +344,33 @@ pub(super) fn draw_s_meter(ui: &mut egui::Ui, peak_db: f64, noise_floor_db: f64)
                     };
                     p.rect_filled(r, 1.5, color);
                 }
+                ui.add_space(1.0);
+                let (scale_rect, _) =
+                    ui.allocate_exact_size(egui::vec2(190.0, 10.0), egui::Sense::hover());
+                let sp = ui.painter_at(scale_rect);
+                for (frac_x, tick) in [
+                    (0.0, "S1"),
+                    (0.22, "S5"),
+                    (0.52, "S9"),
+                    (0.76, "+20"),
+                    (1.0, "+40"),
+                ] {
+                    let tx = scale_rect.left() + frac_x * scale_rect.width();
+                    let align = if frac_x <= 0.01 {
+                        egui::Align2::LEFT_CENTER
+                    } else if frac_x >= 0.99 {
+                        egui::Align2::RIGHT_CENTER
+                    } else {
+                        egui::Align2::CENTER_CENTER
+                    };
+                    sp.text(
+                        egui::pos2(tx, scale_rect.center().y),
+                        align,
+                        tick,
+                        egui::FontId::monospace(8.5),
+                        if frac_x > 0.6 { AMBER } else { SLATE },
+                    );
+                }
             });
         });
 }
@@ -461,19 +488,26 @@ pub(super) fn draw_panadapter(
     wf_max_db: f32,
     wf_texture: Option<&egui::TextureHandle>,
     wf_rows_len: usize,
+    colormap: WaterfallColormap,
+    span_zoom: f64,
     bookmarks: &[sdrcraft_core::bookmarks::Bookmark],
 ) -> Option<f64> {
     let mut retune: Option<f64> = None;
     let width = ui.available_width().max(320.0);
-    let spec_h = 210.0;
-    let wf_h = 220.0;
-    let span_mhz = if freqs.len() >= 2 {
+    let spec_h = 225.0;
+    let wf_h = 235.0;
+    let zoom = span_zoom.clamp(1.0, 8.0);
+    let full_span_mhz = if freqs.len() >= 2 {
         ((freqs[freqs.len() - 1] - freqs[0]).abs() / 1_000_000.0).max(0.05)
     } else {
         2.048
     };
+    let span_mhz = (full_span_mhz / zoom).max(0.01);
     let start_mhz = tune_mhz - span_mhz * 0.5;
     let end_mhz = tune_mhz + span_mhz * 0.5;
+    let u_half = (0.5 / zoom) as f32;
+    let u0 = (0.5 - u_half).clamp(0.0, 0.49);
+    let u1 = (0.5 + u_half).clamp(0.51, 1.0);
 
     // --- 1. Spectrum pane ---
     let (spec_rect, spec_resp) =
@@ -624,30 +658,41 @@ pub(super) fn draw_panadapter(
     // Spectrum trace + peak hold + noise floor
     if power.len() >= 2 {
         let n = power.len();
-        let mut pts = Vec::with_capacity(n);
-        let step = (n / 512).max(1);
-        for i in (0..n).step_by(step) {
-            let frac = i as f32 / (n - 1) as f32;
+        let i_start = ((u0 * (n - 1) as f32).floor() as usize).min(n - 2);
+        let i_end = ((u1 * (n - 1) as f32).ceil() as usize).clamp(i_start + 1, n - 1);
+        let vis_n = i_end - i_start + 1;
+        let step = (vis_n / 512).max(1);
+        let mut pts = Vec::with_capacity(vis_n / step + 2);
+        for i in (i_start..=i_end).step_by(step) {
+            let frac = (i - i_start) as f32 / (i_end - i_start) as f32;
             let x = plot.left() + frac * plot.width();
             pts.push(egui::pos2(x, y_of(power[i])));
         }
-        // Subtle vertical fill under trace
+        // Two-tier vertical gradient fill under spectrum trace
         for seg in pts.windows(2) {
             let avg_y = (seg[0].y + seg[1].y) * 0.5;
-            let col_rect = egui::Rect::from_min_max(
-                egui::pos2(seg[0].x, avg_y),
-                egui::pos2(seg[1].x.max(seg[0].x + 1.0), plot.bottom()),
+            let mid_y = (avg_y + plot.bottom()) * 0.5;
+            let w = seg[1].x.max(seg[0].x + 1.0);
+            p.rect_filled(
+                egui::Rect::from_min_max(egui::pos2(seg[0].x, avg_y), egui::pos2(w, mid_y)),
+                0.0,
+                egui::Color32::from_rgba_unmultiplied(34, 211, 238, 46),
             );
             p.rect_filled(
-                col_rect,
+                egui::Rect::from_min_max(egui::pos2(seg[0].x, mid_y), egui::pos2(w, plot.bottom())),
                 0.0,
-                egui::Color32::from_rgba_unmultiplied(34, 211, 238, 28),
+                egui::Color32::from_rgba_unmultiplied(14, 116, 144, 22),
             );
         }
-        p.add(egui::Shape::line(pts, egui::Stroke::new(1.4, ACCENT)));
+        // Soft bloom halo + crisp primary trace
+        p.add(egui::Shape::line(
+            pts.clone(),
+            egui::Stroke::new(4.2, egui::Color32::from_rgba_unmultiplied(34, 211, 238, 42)),
+        ));
+        p.add(egui::Shape::line(pts, egui::Stroke::new(1.5, ACCENT)));
 
         // Noise floor line
-        let nf = estimate_noise_floor(power);
+        let nf = estimate_noise_floor(&power[i_start..=i_end]);
         let nf_y = y_of(nf);
         p.line_segment(
             [
@@ -659,9 +704,9 @@ pub(super) fn draw_panadapter(
 
         // Peak hold trace
         if show_peak_hold && peak_hold.len() == n {
-            let mut ph_pts = Vec::with_capacity(n / step + 1);
-            for i in (0..n).step_by(step) {
-                let frac = i as f32 / (n - 1) as f32;
+            let mut ph_pts = Vec::with_capacity(vis_n / step + 2);
+            for i in (i_start..=i_end).step_by(step) {
+                let frac = (i - i_start) as f32 / (i_end - i_start) as f32;
                 let x = plot.left() + frac * plot.width();
                 ph_pts.push(egui::pos2(x, y_of(peak_hold[i])));
             }
@@ -741,7 +786,7 @@ pub(super) fn draw_panadapter(
         egui::pos2(wf_rect.right() - pad_r, wf_rect.bottom() - 4.0),
     );
     if let (Some(tex), true) = (wf_texture, wf_rows_len > 0) {
-        let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+        let uv = egui::Rect::from_min_max(egui::pos2(u0, 0.0), egui::pos2(u1, 1.0));
         wp.image(tex.id(), wf_plot, uv, egui::Color32::WHITE);
     } else {
         wp.text(
@@ -752,6 +797,36 @@ pub(super) fn draw_panadapter(
             SLATE,
         );
     }
+    // Vertical dB colormap legend bar in the left waterfall gutter
+    let bar_x0 = wf_rect.left() + 8.0;
+    let bar_x1 = wf_rect.left() + 18.0;
+    let bar_top = wf_plot.top() + 10.0;
+    let bar_bot = wf_plot.bottom() - 10.0;
+    let bar_steps = 32usize;
+    let seg_h = (bar_bot - bar_top) / bar_steps as f32;
+    for s in 0..bar_steps {
+        let t = 1.0 - (s as f32 / (bar_steps - 1) as f32);
+        let y0 = bar_top + s as f32 * seg_h;
+        wp.rect_filled(
+            egui::Rect::from_min_max(egui::pos2(bar_x0, y0), egui::pos2(bar_x1, y0 + seg_h + 0.5)),
+            0.0,
+            colormap.color(t),
+        );
+    }
+    wp.text(
+        egui::pos2(bar_x1 + 3.0, bar_top + 4.0),
+        egui::Align2::LEFT_CENTER,
+        format!("{wf_max_db:.0}"),
+        egui::FontId::monospace(8.5),
+        SLATE,
+    );
+    wp.text(
+        egui::pos2(bar_x1 + 3.0, bar_bot - 4.0),
+        egui::Align2::LEFT_CENTER,
+        format!("{wf_min_db:.0}"),
+        egui::FontId::monospace(8.5),
+        SLATE,
+    );
     // Center carrier line across waterfall
     let wf_center = wf_plot.left() + wf_plot.width() * 0.5;
     wp.line_segment(

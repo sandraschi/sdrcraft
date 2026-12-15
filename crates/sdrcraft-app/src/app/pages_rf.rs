@@ -138,6 +138,16 @@ impl SdrApp {
                 self.wf_max_db = (pk + 10.0).max(self.wf_min_db + 25.0).min(10.0);
                 self.wf_dirty = true;
             }
+            ui.separator();
+            ui.small("Zoom:");
+            for (lbl, z) in [("1x", 1.0), ("2x", 2.0), ("4x", 4.0), ("8x", 8.0)] {
+                if ui
+                    .selectable_label((self.span_zoom - z).abs() < 0.05, lbl)
+                    .clicked()
+                {
+                    self.span_zoom = z;
+                }
+            }
         });
 
         // Quick Tune, Passband & Step Row
@@ -255,6 +265,8 @@ impl SdrApp {
             self.wf_max_db,
             self.wf_texture.as_ref(),
             self.waterfall_rows.len(),
+            self.colormap,
+            self.span_zoom,
             &self.bookmarks,
         ) {
             self.tune_mhz = new_mhz;
@@ -289,6 +301,9 @@ impl SdrApp {
                     {
                         self.spawn_bookmark_delete(bm.id);
                     }
+                }
+                if ui.small_button(self.tr("ui.bookmark.export_csv")).clicked() {
+                    self.spawn_bookmarks_export();
                 }
             });
         }

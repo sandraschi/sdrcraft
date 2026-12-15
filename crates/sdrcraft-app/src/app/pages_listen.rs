@@ -18,6 +18,31 @@ impl SdrApp {
     }
 
     pub(super) fn page_overview(&mut self, ui: &mut egui::Ui) {
+        if !self.onboarding_dismissed {
+            card_frame(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.strong("Welcome to SDRCraft");
+                    ui.small("Receive-only RF workstation. Starts in Demo Mode with zero hardware required.");
+                });
+                ui.horizontal_wrapped(|ui| {
+                    if ui
+                        .button(self.tr("ui.onboarding.open_panadapter"))
+                        .clicked()
+                    {
+                        self.page = Page::Spectrum;
+                        self.live_sweep = true;
+                        self.spawn_spectrum();
+                    }
+                    if ui.button(self.tr("ui.onboarding.open_help")).clicked() {
+                        self.open_help_center(help_center::HelpCenterTab::GetStarted);
+                    }
+                    if ui.small_button(self.tr("ui.onboarding.dismiss")).clicked() {
+                        self.onboarding_dismissed = true;
+                    }
+                });
+            });
+            ui.add_space(6.0);
+        }
         ui.heading(self.tr("ui.listen.what_you_hear"));
         ui.label("A notebook, the stick, and the whip from the box will find a few strong FM stations and then look empty. That is the antenna and the band. Pick one. The stick tunes there and the spectrum opens. No dongle: mock data still draws.");
         ui.horizontal_wrapped(|ui| {

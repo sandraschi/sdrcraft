@@ -209,3 +209,10 @@
 # Bundled skills.
 @id	sdr.skill_read	Gebündelte Agent-Skills auflisten oder lesen
 @id	ui.help.bundled_skills	Gebündelte Skills...
+
+# Onboarding and CSV export.
+@id	sdr.bookmarks_export	Gespeicherte Frequenz-Lesezeichen als CSV exportieren
+@id	ui.bookmark.export_csv	CSV exportieren
+@id	ui.onboarding.open_panadapter	Live-Panadapter öffnen
+@id	ui.onboarding.open_help	Erste-Schritte-Anleitung
+@id	ui.onboarding.dismiss	Ausblenden
