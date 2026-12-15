@@ -17,9 +17,10 @@ SDRCraft listens. Plug in an RTL-SDR stick, or start with no hardware: mock mode
 Spectrum, waterfall, the seeded station list, and Radio Browser search all go through the same command bus the CLI and the MCP server use. Chat sends a prompt only after a model name is filled in. An empty model shows "no model selected" and does not call out.
 
 - **Receive only**: tune, set gain, scan a range, tune a preset by callsign or name.
-- **Spectrum and waterfall**, live from a stick or from demo data.
+- **Unified Panadapter & GPU Waterfall**: live FFT spectrum with Peak Hold, median noise floor, band-plan ribbons, visual passband bracket, click-to-tune, segmented VFO readout, live S-Meter, and Turbo/Viridis/Inferno/SDR Classic colormaps.
+- **Multi-Mode DSP & Recording**: pure-Rust WFM (de-emphasis), NFM, AM, USB, LSB, and CW (BFO) demodulators with squelch, AGC, and one-click WAV + SigMF (`cf32_le`) snapshot recording.
 - **Station list** (seeded) and **online search** of internet streams.
-- **Listen page**: Morse, RTTY and APRS practice copies (not live yet).
+- **Listen page**: Morse, RTTY and APRS practice copies plus custom text modem (`sdr.decode_text`).
 - **RSP1B support** through `sdrcraft-rsp` on 127.0.0.1:1235.
 - **Chat** with a local or cloud model you choose.
 
@@ -113,6 +114,5 @@ SDRCraft sits beside the other desktop craft apps (DJCraft, GisCraft, and the re
 
 Tracked in [docs/TIERED_PLAN.md](docs/TIERED_PLAN.md) (as of 2026-12-15):
 
-- **Phase A (In Progress)**: Craft quality gates (`craft-gates.py`), modular source split, full Craft Menu Bar + tabbed Help Center, and upstream `craft-i18n` catalogs.
-- **Phase B (Planned)**: Unified Panadapter (Spectrum + GPU-textured Waterfall), click-to-tune, visual passband filter bracket, segmented VFO readout, S-Meter, and band-plan overlays.
-- **Phase C (Planned)**: Multi-mode DSP (WFM, NFM, AM, USB/LSB, CW, squelch, AGC), live-air audio feed into Morse/RTTY/APRS decoders, WAV + SigMF IQ recording/playback, smart band scanner, and RSP1B hardware notch/Bias-T controls.
+- **Shipped in v0.3.0**: Craft quality gates (6/6), modular app split, 8-menu Craft bar + 10-item Help Center, upstream `craft-i18n`, Unified Panadapter + GPU Waterfall + VFO + S-Meter, multi-mode DSP (WFM/NFM/AM/USB/LSB/CW, squelch, AGC), and WAV + SigMF snapshot recording.
+- **Next**: Live off-air audio decode feed into Morse/RTTY/APRS, offline SigMF IQ file playback in the panadapter, smart band scanner UI, RSP1B notch/Bias-T toggles, and direct USB RTL-SDR (`rusb`).

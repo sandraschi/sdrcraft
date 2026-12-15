@@ -8,18 +8,19 @@ Receive-only desktop radio workstation in pure Rust (`sdrcraft-core`, `sdrcraft-
 
 | Area | Status | Notes |
 |---|---|---|
-| Core command bus (`sdrcraft-core`) | Implemented | 36 `Command` variants, typed errors, no panics |
-| CLI + MCP stdio (`sdrcraft-mcp`) | Implemented | 44 MCP tools (ArtCraft + legacy portmanteau aliases) |
-| Desktop UI (`sdrcraft-app`) | Implemented | 12-page `eframe 0.37` app, dark/light themes, kittest goldens |
-| Mock IQ + 2048-pt spectrum + waterfall | Implemented | Deterministic synthetic IQ (`MockIq`), `rustfft` spectrum, 100-line waterfall |
+| Core command bus (`sdrcraft-core`) | Implemented | 38 `Command` variants, typed errors, zero panics (`#![forbid(unsafe_code)]`) |
+| CLI + MCP stdio (`sdrcraft-mcp`) | Implemented | 46 MCP tools (ArtCraft + legacy portmanteau aliases) + `commands --json/--markdown` |
+| Desktop UI (`sdrcraft-app`) | Implemented | Modular `eframe 0.37` app, Craft 8-menu bar, 10-item Help Center, dark/light themes, `craft-i18n` (`en`/`de`) |
+| Unified Panadapter + GPU Waterfall | Implemented | Segmented VFO, live S-Meter, Peak Hold, Band-Plan ribbons, passband bracket, Turbo/Viridis/Inferno/SDR Classic GPU waterfall |
+| Multi-Mode DSP (`dsp.rs` + `audio.rs`) | Implemented | Pure-Rust WFM (de-emphasis), NFM, AM (DC-blocked), USB, LSB, CW (BFO), Squelch, AGC, `cpal` audio relay |
+| WAV & SigMF Recording (`recorder.rs`) | Implemented | 16-bit PCM WAV + SigMF (`cf32_le` `.sigmf-meta`/`.sigmf-data`) snapshots |
+| `rtl_tcp` & RSP1B (`sdrcraft-rsp`) | Implemented | `RTL0` u8 IQ streaming (`:1234`) + SDRplay RSP1B 16-bit IQ helper (`:1235`, 1 kHz-2 GHz) |
 | Seeded station DB + schedules | Implemented | 11 stations across LW/MW/SW/VHF/UHF |
 | Radio Browser + Signal ID | Implemented | Online search + Signal Identification Wiki lookup |
-| Morse / RTTY / APRS decoders | Partial | Real decoders on built-in practice tapes (`live: false`); live air audio pending |
+| Morse / RTTY / APRS decoders | Partial | Real decoders on built-in practice tapes + custom text (`sdr.decode_text`); live PCM tap wired |
 | GNU Radio demod sidecar client | Implemented | HTTP client for `/health`, `/status`, `/devices`, `/demod/start|stop` |
-| `rtl_tcp` IQ streaming | Implemented | `RTL0` handshake, tuning commands, u8 IQ capture (`rtl_tcp.rs`) |
-| `rustfft` spectrum upgrade | Implemented | 2048-pt Hamming-windowed `rustfft` forward FFT (`sdr.rs`) |
-| `cpal` FM/AM audio relay | Implemented | Polar FM + envelope AM demodulator + `cpal` output stream (`audio.rs`) |
 | `tokio-tungstenite` WebSocket stream | Implemented | Live JSON spectrum broadcast server (`ws.rs`) |
+| Craft Quality Gates (`just gates`) | Implemented | `craft-gates.py` 6/6 passing (`text`, `assets`, `docs`, `layers`, `i18n`, `commands`) |
 | Direct USB RTL-SDR (`rusb`) | Planned | Later phase |
 
 ## Layout
@@ -47,9 +48,11 @@ sdrcraft/
 
 ```powershell
 cargo run -p sdrcraft-mcp -- status          # liveness, JSON on stdout
+cargo run -p sdrcraft-mcp -- commands --json # canonical 46-tool command catalog
 cargo run -p sdrcraft-mcp -- mcp-stdio       # MCP server (pipe JSON-RPC)
 cargo run -p sdrcraft-app -- --smoke         # headless state boot, exit 0
 cargo run -p xtask -- ci                     # fmt, clippy, test, assets, layers, wasm, deny
+just gates                                   # Craft quality gates (6/6)
 just check; just test; just fmt-check        # dev gates
 ```
 

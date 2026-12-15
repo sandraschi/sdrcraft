@@ -1,5 +1,21 @@
 # CHANGELOG - sdrcraft
 
+## v0.3.0 - 2026-12-15 - Craft Standards Conformance, Unified Panadapter UI, and Multi-Mode DSP
+
+- **Craft Standards & Modular Architecture (Phase A)**:
+  - Split the 2,907-line `app.rs` monolith into modular sub-files (`mod`, `theme`, `jobs`, `menu`, `help_center`, `panadapter`, `pages_rf`, `pages_library`, `pages_aux`), all under 800 lines.
+  - Wired the full 8-menu Craft Bookend bar (`File`, `Edit`, `View`, `Tuner`, `Demod`, `Commands`, `Window`, `Help`), 10-item Help Suite + tabbed Help Center modal parsed from embedded `HELP.md`, fuzzy Command Palette (`Ctrl+Shift+P`), filterable Keyboard Shortcuts (`F1`), and collapsible sidebar (`Ctrl+B`).
+  - Migrated UI chrome to pinned upstream `craft-i18n` (`en`, `de`, `en-XA`, `ar-XB` catalogs + `docs/i18n.md`).
+  - Added `sdrcraft-mcp commands --json/--markdown`, `docs/commands.md`, `craft-gates.toml`, and `just gates` (6/6 Craft quality gates green).
+- **Unified RF Panadapter UI (Phase B)**:
+  - Combined live FFT spectrum (with Peak Hold, median noise floor, Band-Plan ribbons, visual passband filter bracket, hover crosshair, click-to-tune, and scroll-wheel step tuning) with a GPU-textured 256x200 waterfall (`Turbo`, `Viridis`, `Inferno`, `SDR Classic` colormaps, live min/max dB range + Auto dB).
+  - Added a 10-digit interactive segmented VFO readout and a 20-segment live S-Meter (`S1..S9+40`, dBFS, SNR).
+- **Multi-Mode DSP & Recording (Phase C)**:
+  - Added `sdrcraft-core/src/dsp.rs`: pure-Rust **WFM** (50/75 us de-emphasis), **NFM**, **AM** (DC-blocked), **USB**, **LSB**, and **CW** (700 Hz BFO) demodulators, block RMS squelch, envelope-tracking AGC (`off`/`fast`/`medium`/`slow`), and a bounded live PCM tap.
+  - Added `sdrcraft-core/src/recorder.rs`: 16-bit PCM WAV and SigMF (`cf32_le` `.sigmf-data` + `.sigmf-meta`) snapshot recording.
+  - Added `sdr.dsp_config` and `sdr.record_snapshot` (46 MCP tools total) and wired Mode/SQL/AGC/Rec WAV/Rec SigMF controls into the Panadapter bar.
+- **Verification**: `cargo clippy --workspace --all-targets -- -D warnings` clean, `90/90` workspace tests passing (`sdrcraft-core`: 70, `sdrcraft-mcp`: 7, `sdrcraft-app`: 12, `sdrcraft-rsp`: 1), `craft-gates.py` 6/6 passing.
+
 ## 0.2.1 - 2026-12-08
 
 Changes since v0.2.0 (commit subjects, newest first):

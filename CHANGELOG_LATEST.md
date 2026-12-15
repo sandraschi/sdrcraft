@@ -1,26 +1,17 @@
-# SDRCraft v0.2.1
+# SDRCraft v0.3.0
 
-Changes since v0.2.0:
+Changes since v0.2.1:
 
-- Maintenance release: rebuilt from current main with refreshed screenshots and the owner's manual (PDF + EPUB). No functional changes since v0.2.0.
+- **Unified RF Panadapter & GPU Waterfall**: Synchronized FFT spectrum (Peak Hold, median noise floor, Band-Plan ribbons, visual passband filter bracket, click-to-tune, scroll-wheel step tuning) + GPU-textured waterfall with **Turbo**, **Viridis**, **Inferno**, and **SDR Classic** colormaps and live min/max dB controls.
+- **Segmented VFO & Live S-Meter**: Interactive 10-digit monospace VFO readout (scroll/click any decade) + 20-segment S-Meter (`S1..S9+40`, dBFS, SNR).
+- **Multi-Mode Pure-Rust DSP (`dsp.rs`)**: Added **WFM** (with 50/75 us de-emphasis), **NFM**, **AM** (DC-blocked), **USB**, **LSB**, and **CW** (BFO) demodulators, block RMS squelch, envelope-tracking AGC (`off`/`fast`/`medium`/`slow`), and a live PCM tap.
+- **WAV & SigMF Recording (`recorder.rs`)**: One-click 16-bit PCM WAV and SigMF (`cf32_le` `.sigmf-meta` + `.sigmf-data`) snapshot capture (`sdr.record_snapshot`, `sdr.dsp_config`, 46 MCP tools total).
+- **Craft App Standards Conformance**: Full 8-menu Craft bar + 10-item tabbed Help Center, global hotkeys (`Ctrl+Shift+P`, `F1`, `Ctrl+B`, `Ctrl+,`, `Ctrl+Q`), pinned upstream `craft-i18n` (`en`/`de`/`en-XA`/`ar-XB`), modular `<800`-line source layout, and **6/6 Craft Quality Gates** green (`90/90` workspace tests).
 
 ## Install
 
-Download the per-user `sdrcraft-0.2.1-setup.exe` (no admin rights, adds a
-Start Menu entry and an uninstaller) or the plain `.exe` files below.
-`SHA256SUMS.txt` lists the checksums. The owner's manual is attached as PDF
-(print, A5) and EPUB (phone, tablet, e-reader). The exes are unsigned:
-Windows SmartScreen may ask, choose "More info" then "Run anyway".
-
----
-
-_Previous release notes, kept for reference (full history in CHANGELOG.md):_
-
-# v0.2.0 - 2026-12-03
-
-- **Live `rtl_tcp` Audio Relay (`cpal`)**: Added `rtl_tcp::open_sync_stream` and wired live u8 IQ streaming from `rtl_tcp` into the `cpal` FM/AM audio relay via a non-blocking producer thread + bounded PCM channel (with clean `MockIq` fallback in Demo/Auto mode).
-- **Spectrum & Waterfall UX**: Added `-20` to `-100 dB` gridlines, center-frequency axis, translucent area fill, interactive hover crosshair (offset kHz + dB), `Live Sweep` (~4 Hz auto-refresh), and Quick Tune band bookmarks.
-- **Interactive Practice Modem**: Added `Command::DecodeText` (`sdr.decode_text`, 44 MCP tools total) to encode and decode custom Morse, RTTY, and AX.25 APRS text from the Listen page, CLI, and MCP.
-- **Hardware & Signal Guides**: Added `docs/SIGNAL_ATLAS.md`, `docs/RSP1B.md`, and Hardware & Buying Guide sections in `README.md`, `HELP.md`, and in-app Help.
-- **Protocol, Security & Hygiene**: Updated MCP protocol version to `2026-07-28`, resolved `RUSTSEC-2026-0459`/`0385`/`0592`, fixed PowerShell 5.1 module loading in `scripts/craft-common.ps1`, removed unused workspace deps, and inherited workspace lints in `xtask`.
-- **Verification**: `cargo xtask ci` green across all 7 steps (`fmt`, `clippy -D warnings`, `74/74` tests, `assets`, `layers`, `wasm`, `deny`).
+Download the per-user `sdrcraft-0.3.0-setup.exe` (no admin rights, adds a
+Start Menu entry and an uninstaller), the portable zip, or the plain `.exe`
+files below (`sdrcraft.exe`, `sdrcraft-mcp.exe`, `sdrcraft-rsp.exe`).
+`SHA256SUMS.txt` lists the checksums. The exes are unsigned: Windows
+SmartScreen may ask, choose "More info" then "Run anyway".

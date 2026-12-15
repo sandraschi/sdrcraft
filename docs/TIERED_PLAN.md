@@ -1,6 +1,7 @@
 # SDRCraft Tiered Upgrade Plan (v0.3.0)
 
 **Created:** 2026-12-15
+**Status:** Phases A, B, and C implemented and verified for `v0.3.0` (`2026-12-15`, 90/90 workspace tests, 6/6 Craft quality gates).
 **Baseline:** `v0.2.1` (`c80780d`), pure Rust (`sdrcraft-core`, `sdrcraft-mcp`, `sdrcraft-app`, `xtask`), receive-only by construction (`#![forbid(unsafe_code)]`, zero panics).
 **Goal:** Bring `sdrcraft` to 100% Storytold Craft App Standards conformance, transform the desktop UI into a modern RF workstation, and add real multi-mode DSP, live-air decoding, and IQ/audio recording.
 

@@ -1,11 +1,11 @@
-; SDRCraft v0.2.0 - current-user installer (no admin, no UAC).
+; SDRCraft v0.3.0 - current-user installer (no admin, no UAC).
 ; Built with NSIS 3 (makensis installer/installer.nsi, CWD = repo root).
 ; Installs the egui desktop app + the CLI/MCP server side by side.
 
 !include "MUI2.nsh"
 
-Name "SDRCraft 0.2.0"
-OutFile "..\target\release\bundle\SDRCraft-0.2.0-setup.exe"
+Name "SDRCraft 0.3.0"
+OutFile "..\target\release\bundle\sdrcraft-0.3.0-setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\sdrcraft"
 RequestExecutionLevel user
 
@@ -19,15 +19,16 @@ Section "Binaries" SecBinaries
   SetOutPath "$INSTDIR"
   File "..\target\release\sdrcraft.exe"
   File "..\target\release\sdrcraft-mcp.exe"
+  File "..\target\release\sdrcraft-rsp.exe"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\sdrcraft" \
-    "DisplayName" "SDRCraft 0.2.0"
+    "DisplayName" "SDRCraft 0.3.0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\sdrcraft" \
     "UninstallString" "$INSTDIR\uninstall.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\sdrcraft" \
     "DisplayIcon" "$INSTDIR\sdrcraft.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\sdrcraft" \
-    "DisplayVersion" "0.2.0"
+    "DisplayVersion" "0.3.0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\sdrcraft" \
     "Publisher" "sandraschi"
 SectionEnd
@@ -41,6 +42,7 @@ SectionEnd
 Section "uninstall"
   Delete "$INSTDIR\sdrcraft.exe"
   Delete "$INSTDIR\sdrcraft-mcp.exe"
+  Delete "$INSTDIR\sdrcraft-rsp.exe"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\SDRCraft\SDRCraft.lnk"
