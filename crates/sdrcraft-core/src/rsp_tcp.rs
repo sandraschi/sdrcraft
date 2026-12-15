@@ -169,6 +169,73 @@ pub fn open_sync_stream(
     Ok((header, stream))
 }
 
+/// Allowed RSP1B hardware IF bandwidths in kHz.
+pub const RSP_BANDWIDTHS_KHZ: &[u32] = &[200, 300, 600, 1536, 5000, 6000, 7000, 8000];
+
+/// Front-end hardware control state for SDRplay RSP1B.
+/// Bias-T defaults to `false` (off) for antenna safety.
+#[derive(Debug, Clone, Copy)]
+pub struct RspControls {
+    pub rf_notch: bool,
+    pub dab_notch: bool,
+    pub bias_t: bool,
+    pub bandwidth_khz: u32,
+}
+
+impl Default for RspControls {
+    fn default() -> Self {
+        Self {
+            rf_notch: false,
+            dab_notch: false,
+            bias_t: false,
+            bandwidth_khz: 1536,
+        }
+    }
+}
+
+static RSP_CONTROLS: std::sync::OnceLock<std::sync::Mutex<RspControls>> =
+    std::sync::OnceLock::new();
+
+pub fn current_controls() -> RspControls {
+    RSP_CONTROLS
+        .get_or_init(|| std::sync::Mutex::new(RspControls::default()))
+        .lock()
+        .map(|g| *g)
+        .unwrap_or_default()
+}
+
+pub fn update_controls(
+    rf_notch: Option<bool>,
+    dab_notch: Option<bool>,
+    bias_t: Option<bool>,
+    bandwidth_khz: Option<u32>,
+) -> Result<RspControls, DeviceError> {
+    if let Some(bw) = bandwidth_khz {
+        if !RSP_BANDWIDTHS_KHZ.contains(&bw) {
+            return Err(DeviceError::InvalidInput(format!(
+                "Unsupported RSP1B bandwidth {bw} kHz. Supported: {RSP_BANDWIDTHS_KHZ:?}"
+            )));
+        }
+    }
+    let mut guard = RSP_CONTROLS
+        .get_or_init(|| std::sync::Mutex::new(RspControls::default()))
+        .lock()
+        .map_err(|_| DeviceError::Protocol("rsp controls lock poisoned".to_string()))?;
+    if let Some(v) = rf_notch {
+        guard.rf_notch = v;
+    }
+    if let Some(v) = dab_notch {
+        guard.dab_notch = v;
+    }
+    if let Some(v) = bias_t {
+        guard.bias_t = v;
+    }
+    if let Some(bw) = bandwidth_khz {
+        guard.bandwidth_khz = bw;
+    }
+    Ok(*guard)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

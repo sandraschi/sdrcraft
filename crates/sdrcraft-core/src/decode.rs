@@ -399,6 +399,48 @@ fn baudot_char(code: u8) -> Option<char> {
     })
 }
 
+/// Decode Morse (CW) directly from demodulated mono audio PCM by measuring
+/// narrowband tone energy at `tone_hz` (default 700 Hz) via a 10 ms Goertzel
+/// sliding window and thresholding into an on/off keying envelope.
+pub fn decode_morse_pcm(samples: &[f32], sample_rate: u32, tone_hz: f64) -> Result<String, String> {
+    if samples.len() < 128 || sample_rate < 2_000 {
+        return Err("live PCM buffer too short for Morse decode".to_string());
+    }
+    let sr = f64::from(sample_rate);
+    let win = ((sr * 0.010).round() as usize).max(16);
+    let omega = std::f64::consts::TAU * tone_hz.clamp(200.0, 2_500.0) / sr;
+    let coeff = 2.0 * omega.cos();
+
+    let mut energies = Vec::with_capacity(samples.len() / win + 1);
+    let mut peak = 0.0f64;
+    for chunk in samples.chunks(win) {
+        if chunk.len() < win / 2 {
+            break;
+        }
+        let mut s1 = 0.0f64;
+        let mut s2 = 0.0f64;
+        for &x in chunk {
+            let s0 = f64::from(x) + coeff * s1 - s2;
+            s2 = s1;
+            s1 = s0;
+        }
+        let power = (s1 * s1 + s2 * s2 - coeff * s1 * s2).max(0.0).sqrt() / chunk.len() as f64;
+        if power > peak {
+            peak = power;
+        }
+        energies.push(power);
+    }
+    if peak < 0.02 {
+        return Err("no CW carrier detected above noise floor in live PCM".to_string());
+    }
+    let thresh = peak * 0.45;
+    let env: Vec<f32> = energies
+        .into_iter()
+        .map(|e| if e >= thresh { 1.0 } else { 0.0 })
+        .collect();
+    decode_morse_envelope(&env)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -407,6 +449,24 @@ mod tests {
     fn morse_roundtrip() {
         let wave = encode_morse("CQ DE SDR", 2_000.0, 20.0);
         assert_eq!(decode_morse_envelope(&wave).as_deref(), Ok("CQ DE SDR"));
+    }
+
+    #[test]
+    fn morse_live_pcm_goertzel_roundtrip() {
+        let sr = 8_000u32;
+        let env = encode_morse("CQ DE SDR", f64::from(sr), 18.0);
+        let pcm: Vec<f32> = env
+            .iter()
+            .enumerate()
+            .map(|(n, &a)| {
+                let tone = (std::f64::consts::TAU * 700.0 * n as f64 / f64::from(sr)).sin() as f32;
+                a * 0.6 * tone
+            })
+            .collect();
+        assert_eq!(
+            decode_morse_pcm(&pcm, sr, 700.0).as_deref(),
+            Ok("CQ DE SDR")
+        );
     }
 
     #[test]

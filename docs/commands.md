@@ -249,6 +249,24 @@ Save a 16-bit WAV audio snapshot or SigMF cf32_le baseband IQ capture.
 
 Parameters: `kind`
 
+## `sdr.decode_live`
+
+Decode Morse (CW) directly from the live demodulated PCM audio tap.
+
+Parameters: `mode`, `tone_hz`
+
+## `sdr.load_sigmf`
+
+Load a recorded SigMF .sigmf-meta capture and compute its spectrum.
+
+Parameters: `path`
+
+## `sdr.rsp_controls`
+
+Query or update SDRplay RSP1B front-end controls (rf_notch, dab_notch, bias_t, bandwidth_khz).
+
+Parameters: `bandwidth_khz`, `bias_t`, `dab_notch`, `rf_notch`
+
 ## `sdr_device`
 
 LEGACY alias: device ops via operation=list|initialize|status|health|set_frequency|set_gain|tune_preset|scan|mock_mode.

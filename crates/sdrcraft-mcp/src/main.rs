@@ -605,6 +605,9 @@ fn tools_list() -> Value {
         tool("sdr.decode_text", "Encode and decode text via Morse, RTTY, or APRS practice modem.", &[("mode", "string"), ("text", "string")], &["text"]),
         tool("sdr.dsp_config", "Query or set DSP demodulator mode (wfm|nfm|am|usb|lsb|cw), squelch_db, and agc (off|fast|medium|slow).", &[("mode", "string"), ("squelch_db", "number"), ("agc", "string")], &[]),
         tool("sdr.record_snapshot", "Save a 16-bit WAV audio snapshot or SigMF cf32_le baseband IQ capture.", &[("kind", "string")], &["kind"]),
+        tool("sdr.decode_live", "Decode Morse (CW) directly from the live demodulated PCM audio tap.", &[("mode", "string"), ("tone_hz", "number")], &[]),
+        tool("sdr.load_sigmf", "Load a recorded SigMF .sigmf-meta capture and compute its spectrum.", &[("path", "string")], &["path"]),
+        tool("sdr.rsp_controls", "Query or update SDRplay RSP1B front-end controls (rf_notch, dab_notch, bias_t, bandwidth_khz).", &[("rf_notch", "boolean"), ("dab_notch", "boolean"), ("bias_t", "boolean"), ("bandwidth_khz", "integer")], &[]),
         // -- legacy portmanteau aliases (5) --
         tool("sdr_device", "LEGACY alias: device ops via operation=list|initialize|status|health|set_frequency|set_gain|tune_preset|scan|mock_mode.", &[("operation", "string")], &[]),
         tool("sdr_spectrum", "LEGACY alias: operation=spectrum|waterfall|start_websocket|stop_websocket|websocket_status|audio_status.", &[("operation", "string")], &[]),
@@ -887,6 +890,22 @@ async fn dispatch_named(name: &str, args: &Value) -> Value {
             Ok(kind) => Command::RecordSnapshot { kind },
             Err(message) => return err(message),
         },
+        "sdr.decode_live" => Command::DecodeLive {
+            mode: opt_string(args, "mode").unwrap_or_else(|| "morse".to_string()),
+            tone_hz: get(args, "tone_hz").and_then(Value::as_f64),
+        },
+        "sdr.load_sigmf" => match req_string(args, "path", "load_sigmf") {
+            Ok(path) => Command::LoadSigmf { path },
+            Err(message) => return err(message),
+        },
+        "sdr.rsp_controls" => Command::RspControls {
+            rf_notch: get(args, "rf_notch").and_then(Value::as_bool),
+            dab_notch: get(args, "dab_notch").and_then(Value::as_bool),
+            bias_t: get(args, "bias_t").and_then(Value::as_bool),
+            bandwidth_khz: get(args, "bandwidth_khz")
+                .and_then(Value::as_u64)
+                .map(|v| v as u32),
+        },
         "sdr.set_frequency" => match req_f64(args, "mhz", "set_frequency") {
             Ok(mhz) => Command::DeviceSetFreq { mhz },
             Err(message) => return err(message),
@@ -1130,10 +1149,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn catalog_lists_46_tools() {
+    fn catalog_lists_49_tools() {
         let tools = tools_list();
         let items = tools.as_array().cloned().unwrap_or_default();
-        assert_eq!(items.len(), 46);
+        assert_eq!(items.len(), 49);
         let names: Vec<String> = items
             .iter()
             .filter_map(|t| t.get("name").and_then(Value::as_str))

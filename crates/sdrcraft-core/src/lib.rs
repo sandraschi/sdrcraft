@@ -155,6 +155,22 @@ pub enum Command {
     RecordSnapshot {
         kind: String,
     },
+    /// Decode live demodulated audio from the bounded PCM tap (`live: true`).
+    DecodeLive {
+        mode: String,
+        tone_hz: Option<f64>,
+    },
+    /// Load a recorded SigMF `.sigmf-meta` + `.sigmf-data` capture into the spectrum view.
+    LoadSigmf {
+        path: String,
+    },
+    /// Query or update SDRplay RSP1B front-end controls (notches, Bias-T, IF bandwidth).
+    RspControls {
+        rf_notch: Option<bool>,
+        dab_notch: Option<bool>,
+        bias_t: Option<bool>,
+        bandwidth_khz: Option<u32>,
+    },
 }
 
 fn ok(data: Value) -> Value {
@@ -552,7 +568,91 @@ pub async fn dispatch(cmd: Command) -> Value {
             Err(e) => fail(e),
         },
         Command::RecordSnapshot { kind } => record_snapshot(&kind).await,
+        Command::DecodeLive { mode, tone_hz } => decode_live(&mode, tone_hz),
+        Command::LoadSigmf { path } => load_sigmf_spectrum(&path),
+        Command::RspControls {
+            rf_notch,
+            dab_notch,
+            bias_t,
+            bandwidth_khz,
+        } => match rsp_tcp::update_controls(rf_notch, dab_notch, bias_t, bandwidth_khz) {
+            Ok(c) => ok(json!({
+                "success": true,
+                "rsp_controls": {
+                    "rf_notch": c.rf_notch,
+                    "dab_notch": c.dab_notch,
+                    "bias_t": c.bias_t,
+                    "bandwidth_khz": c.bandwidth_khz,
+                }
+            })),
+            Err(e) => fail(e),
+        },
     }
+}
+
+fn decode_live(mode: &str, tone_hz: Option<f64>) -> Value {
+    match mode.trim().to_ascii_lowercase().as_str() {
+        "morse" | "cw" => {
+            let (sr, pcm) = dsp::snapshot_live_pcm();
+            if pcm.is_empty() {
+                return fail(DeviceError::Offline(
+                    "live PCM tap is empty; start audio relay first".to_string(),
+                ));
+            }
+            let hz = tone_hz.unwrap_or(700.0);
+            match decode::decode_morse_pcm(&pcm, sr, hz) {
+                Ok(decoded) => ok(json!({
+                    "success": true,
+                    "live": true,
+                    "source": "live_pcm_tap",
+                    "mode": "morse",
+                    "tone_hz": hz,
+                    "sample_rate": sr,
+                    "samples": pcm.len(),
+                    "decoded": decoded,
+                })),
+                Err(e) => fail(DeviceError::Protocol(e)),
+            }
+        }
+        other => fail(DeviceError::InvalidInput(format!(
+            "Unsupported live decode mode '{other}'. Supported: morse"
+        ))),
+    }
+}
+
+fn load_sigmf_spectrum(path_str: &str) -> Value {
+    let trimmed = path_str.trim();
+    if trimmed.is_empty() || trimmed.contains("..") {
+        return fail(DeviceError::InvalidInput(
+            "valid .sigmf-meta path is required (no '..' traversal)".to_string(),
+        ));
+    }
+    let meta_path = std::path::PathBuf::from(trimmed);
+    let (meta, iq) = match recorder::read_sigmf_capture(&meta_path) {
+        Ok(pair) => pair,
+        Err(e) => return fail(e),
+    };
+    let sample_rate = meta["global"]["core:sample_rate"]
+        .as_f64()
+        .unwrap_or(sdr::DEFAULT_SAMPLE_RATE);
+    let center_hz = meta["captures"][0]["core:frequency"]
+        .as_f64()
+        .unwrap_or(sdr::DEFAULT_CENTER_FREQ_HZ);
+    let (freqs, power) = sdr::compute_spectrum(&iq, sample_rate);
+    if let Ok(mut dev) = sdr::device() {
+        dev.center_freq_hz = center_hz;
+        dev.sample_rate = sample_rate;
+    }
+    ok(json!({
+        "success": true,
+        "source": "sigmf_file",
+        "path": meta_path.display().to_string(),
+        "center_freq_hz": center_hz,
+        "sample_rate_hz": sample_rate,
+        "samples": iq.len(),
+        "frequencies": freqs,
+        "power_db": power,
+    }))
 }
 
 async fn record_snapshot(kind: &str) -> Value {
