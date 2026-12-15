@@ -29,3 +29,4 @@ rustfft = "6"
 tokio-tungstenite = "0.26"
 futures-util = "0.3"
 cpal = "0.15"
+craft-i18n = { git = "https://github.com/storytold/craft-libs", rev = "249a41bd9306a1b34330ac94e596a1a8b881378a" }

@@ -1,0 +1,172 @@
+# German catalog for SDRCraft (machine translation, unreviewed).
+# Columns: @id<TAB>stable_id<TAB>text
+@id	product.name	SDRCraft
+@id	product.tagline	Nur-Empfangs-Desktop-Funkarbeitsplatz in reinem Rust
+@id	menu.file	Datei
+@id	menu.edit	Bearbeiten
+@id	menu.view	Ansicht
+@id	menu.tuner	Empfänger
+@id	menu.demod	Demodulator
+@id	menu.commands	Befehle
+@id	menu.window	Fenster
+@id	menu.help	Hilfe
+@id	menu.quit	Beenden
+@id	menu.settings	Einstellungen
+@id	menu.refresh_status	Status aktualisieren
+@id	menu.copy_freq	Eingestellte Frequenz kopieren
+@id	menu.copy_json	Roh-JSON kopieren
+@id	menu.show_sidebar	Seitenleiste anzeigen
+@id	menu.theme	Oberflächen-Design
+@id	menu.theme_dark	Dunkel
+@id	menu.theme_light	Hell
+@id	menu.language	Sprache
+@id	menu.reset_layout	Layout zurücksetzen
+@id	menu.command_palette	Befehlspalette
+@id	menu.shortcuts	Tastenkürzel
+@id	menu.getting_started	Erste Schritte
+@id	menu.usage	Bedienung (GUI, CLI & MCP)
+@id	menu.tips	Tipps & Tricks
+@id	menu.pitfalls	Häufige Fehler & Sicherheit
+@id	menu.planned	Geplante Erweiterungen
+@id	menu.project_docs	Projektdateien & Dokumentation
+@id	menu.licenses	Lizenzen & Hinweise
+@id	menu.about	Über SDRCraft
+@id	ui.pages	Seiten
+@id	ui.demo_mode	Demo-Modus (kein Empfänger)
+@id	ui.hardware_mode	Hardware (rtl_tcp)
+@id	ui.try_hardware	Hardware testen
+@id	ui.use_demo	Demo-Modus nutzen
+@id	ui.play_audio	Demo-FM abspielen
+@id	ui.stop_audio	Audio stoppen
+@id	ui.filter	Filter
+@id	language.name	Deutsch
+
+# Befehls-IDs aus dem sdrcraft-mcp-Katalog.
+@id	sdr.list_devices	SDR-Geräte auflisten
+@id	sdr.init_device	SDR-Gerät initialisieren
+@id	sdr.device_status	Gerätestatus anzeigen
+@id	sdr.device_health	Gerätezustand prüfen
+@id	sdr.set_frequency	Mittenfrequenz einstellen
+@id	sdr.set_gain	Verstärkung einstellen
+@id	sdr.tune_preset	Sender-Voreinstellung abstimmen
+@id	sdr.scan	Frequenzbereich scannen
+@id	sdr.mock_mode	Demo-Modus umschalten
+@id	sdr.spectrum	Spektrum abrufen
+@id	sdr.waterfall	Wasserfallverlauf abrufen
+@id	sdr.ws_start	WebSocket-Server starten
+@id	sdr.ws_stop	WebSocket-Server stoppen
+@id	sdr.ws_status	WebSocket-Status anzeigen
+@id	sdr.audio_start	Audio-Wiedergabe starten
+@id	sdr.audio_stop	Audio-Wiedergabe stoppen
+@id	sdr.audio_status	Audio-Status anzeigen
+@id	sdr.stations_search	Senderdatenbank durchsuchen
+@id	sdr.stations_by_band	Sender nach Band filtern
+@id	sdr.stations_by_country	Sender nach Land filtern
+@id	sdr.stations_schedule	Sendeplan anzeigen
+@id	sdr.stations_stats	Senderdatenbank-Statistik
+@id	sdr.online_search	Online-Sender suchen
+@id	sdr.online_signal_id	Signal-Wiki abfragen
+@id	sdr.gnuradio_health	GNU-Radio-Status prüfen
+@id	sdr.gnuradio_status	GNU-Radio-Demodulatorstatus
+@id	sdr.gnuradio_start	GNU-Radio-Demodulator starten
+@id	sdr.gnuradio_stop	GNU-Radio-Demodulator stoppen
+@id	sdr.gnuradio_devices	GNU-Radio-Geräte auflisten
+@id	sdr.status	Systemstatus abfragen
+@id	bridge.event	Ereignis an aiwatcher senden
+@id	bridge.speak	Text über Sprachausgabe vorlesen
+@id	bridge.webhook	Webhook-Nachricht senden
+@id	llm.chat	KI-Chat-Nachricht senden
+@id	llm.models	KI-Modelle auflisten
+@id	sdr.agentic_assist	Arbeitsablauf-Hilfe erstellen
+@id	sdr.sampling_hint	Werkzeug-Hinweis abrufen
+@id	sdr.decode_copy	Übungsbänder dekodieren
+@id	sdr.decode_text	Text als Morse/RTTY/APRS dekodieren
+@id	sdr_device	Gerätebefehle (Legacy-Alias)
+@id	sdr_spectrum	Spektrumbefehle (Legacy-Alias)
+@id	sdr_stations	Senderbefehle (Legacy-Alias)
+@id	sdr_online	Online-Suche (Legacy-Alias)
+@id	sdr_gnuradio	GNU-Radio-Befehle (Legacy-Alias)
+
+# Extracted UI strings.
+@id	ui.action.refresh_status	Status aktualisieren
+@id	ui.menu.quit_shortcut	Beenden  (Strg+Q)
+@id	ui.menu.copy_tuned_freq	Eingestellte Frequenz kopieren
+@id	ui.menu.copy_raw_json	Roh-JSON kopieren
+@id	ui.menu.prefs_shortcut	Einstellungen...  (Strg+,)
+@id	ui.menu.sidebar_shortcut	Seitenleiste anzeigen  (Strg+B)
+@id	ui.menu.interface_theme	Oberflächen-Design
+@id	ui.tuner.scan_devices	Geräte suchen
+@id	ui.tuner.use_demo_mode	Demo-Modus nutzen
+@id	ui.tuner.try_hardware	Hardware testen (rtl_tcp)
+@id	ui.tuner.use_rsp1b_full	RSP1B nutzen (sdrcraft-rsp)
+@id	ui.tuner.stations_presets	Sender & Voreinstellungen
+@id	ui.demod.live_sweep	Live-Spektrum-Durchlauf
+@id	ui.demod.tools_decoders	Werkzeuge & Dekoder
+@id	ui.menu.palette_shortcut	Befehlspalette...  (Strg+Umschalt+P)
+@id	ui.window.reset_layout	Layout zurücksetzen
+@id	ui.menu.shortcuts_shortcut	Tastenkürzel...  (F1)
+@id	ui.menu.about_sdrcraft	Über SDRCraft
+@id	ui.palette.refresh_status	Aktion: Status aktualisieren
+@id	ui.palette.toggle_audio	Aktion: Audio-Wiedergabe umschalten
+@id	ui.palette.open_help	Aktion: Hilfe-Center öffnen
+@id	ui.dialog.legal_heading	SDRCraft Rechts- & Sicherheitshinweise
+@id	ui.page.app_hub	App-Hub
+@id	ui.apphub.send_aiwatcher	Ereignis an aiwatcher senden
+@id	ui.apphub.speak_mcp	Über speech-mcp vorlesen
+@id	ui.apphub.post_webhook	Webhook senden
+@id	ui.page.ai_command	KI-Befehl
+@id	ui.chat.no_model	kein Modell gewählt
+@id	ui.chat.clear	Chat leeren
+@id	ui.help.primer_heading	SDR-Einführung
+@id	ui.help.tuning_bands	Abstimmen und Bänder (0,5 bis 1766 MHz)
+@id	ui.help.spectrum_waterfall	Spektrum und Wasserfall
+@id	ui.help.stations_online	Sender und Online-Suche
+@id	ui.help.demo_mode	Demo-Modus (kein Empfänger nötig)
+@id	ui.help.hardware_guide	Hardware und Kaufberatung
+@id	ui.help.police_chatter	Polizeifunk
+@id	ui.help.terrestrial_tv	Terrestrisches Fernsehen
+@id	ui.help.morse_rtty	Morse und Fernschreiben
+@id	ui.help.tokyo_1seg	Das Telefon in Tokio
+@id	ui.help.austria_mesh	Langsame Textnetze in Österreich
+@id	ui.settings.elicit_models	Modelle abrufen
+@id	ui.settings.api_key	API-Schlüssel
+@id	ui.settings.save_key	Schlüssel speichern
+@id	ui.settings.test_conn	Verbindung testen
+@id	ui.settings.save_settings	Einstellungen speichern
+@id	ui.logs.clear_all	Alle Protokolle löschen
+@id	ui.logs.empty	Keine Protokolleinträge
+@id	ui.page.raw_json	Roh-JSON
+@id	ui.stations.get_schedule	Sendeplan abrufen
+@id	ui.stations.search_online	Online suchen
+@id	ui.tools.list_devices	Geräte auflisten
+@id	ui.tools.mock_on	Demo an
+@id	ui.tools.mock_off	Demo aus
+@id	ui.tools.get_spectrum	Spektrum abrufen
+@id	ui.tools.ws_start	WS starten
+@id	ui.tools.ws_stop	WS stoppen
+@id	ui.tools.ws_status	WS-Status
+@id	ui.tools.audio_status	Audio-Status
+@id	ui.tools.search_bbc	BBC suchen
+@id	ui.tools.lw_band	LW-Band
+@id	ui.tools.db_stats	Datenbank-Statistik
+@id	ui.tools.copy_tapes	Übungsbänder dekodieren
+@id	ui.tools.sidecar_health	Sidecar-Zustand
+@id	ui.tools.start_demod	Demod starten
+@id	ui.tools.demod_status	Demod-Status
+@id	ui.tools.stop_demod	Demod stoppen
+@id	ui.status.refresh_telemetry	Telemetrie aktualisieren
+@id	ui.status.demod_service	Demod-Dienst :11223
+@id	ui.status.synthetic_stream	Synthetischer Demo-Stream
+@id	ui.listen.what_you_hear	Was Sie hören können
+@id	ui.listen.copy_modes	Morse, RTTY und APRS dekodieren
+@id	ui.listen.encode_decode	Kodieren & Dekodieren
+@id	ui.listen.demod_sidecar	Demod-Sidecar :11223
+@id	ui.listen.retune_hint	Auf der Spektrum-Seite abstimmen
+@id	ui.listen.tools_in_process	44 Werkzeuge, im Prozess
+@id	ui.spectrum.refresh	Spektrum aktualisieren
+@id	ui.spectrum.center_freq	Mittenfrequenz (MHz)
+@id	ui.spectrum.use_rsp1b	RSP1B nutzen
+@id	ui.spectrum.use_rtl	RTL-Stick nutzen
+@id	ui.spectrum.gain_auto	Verstärkung Auto
+@id	ui.spectrum.set_gain	Verstärkung setzen
+@id	ui.waterfall.refresh_row	Aktualisieren (fügt Zeile hinzu)
