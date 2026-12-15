@@ -21,6 +21,7 @@ use std::sync::mpsc;
 
 use crate::{registry, vault};
 
+mod help_center;
 mod jobs;
 mod menu;
 mod pages_aux;
@@ -81,6 +82,7 @@ enum Overlay {
     None,
     Palette,
     Shortcuts,
+    HelpCenter,
     Licenses,
     About,
 }
@@ -180,8 +182,13 @@ pub struct SdrApp {
     speak_text: String,
     // Logs page.
     logs_filter: String,
-    // Help page.
+    // Help page & Craft overlays.
     help_tab: usize,
+    help_center_tab: help_center::HelpCenterTab,
+    help_doc_idx: usize,
+    palette_filter: String,
+    shortcuts_filter: String,
+    show_sidebar: bool,
     lang_de: bool,
     overlay: Overlay,
     decode_report: String,
@@ -271,6 +278,11 @@ impl SdrApp {
             speak_text: String::new(),
             logs_filter: String::new(),
             help_tab: 0,
+            help_center_tab: help_center::HelpCenterTab::GetStarted,
+            help_doc_idx: 0,
+            palette_filter: String::new(),
+            shortcuts_filter: String::new(),
+            show_sidebar: true,
             lang_de: false,
             overlay: Overlay::None,
             decode_report: String::new(),
@@ -384,6 +396,11 @@ impl SdrApp {
             speak_text: String::new(),
             logs_filter: String::new(),
             help_tab: 0,
+            help_center_tab: help_center::HelpCenterTab::GetStarted,
+            help_doc_idx: 0,
+            palette_filter: String::new(),
+            shortcuts_filter: String::new(),
+            show_sidebar: true,
             lang_de: false,
             overlay: Overlay::None,
             decode_report: String::new(),
@@ -540,17 +557,19 @@ impl eframe::App for SdrApp {
             });
         });
 
-        egui::Panel::left("sdr_nav")
-            .resizable(false)
-            .show(ui, |ui| {
-                ui.vertical(|ui| {
-                    ui.small(if self.lang_de { "Seiten" } else { "Pages" });
-                    ui.separator();
-                    for page in Page::all() {
-                        self.nav_button(ui, *page);
-                    }
+        if self.show_sidebar {
+            egui::Panel::left("sdr_nav")
+                .resizable(false)
+                .show(ui, |ui| {
+                    ui.vertical(|ui| {
+                        ui.small(if self.lang_de { "Seiten" } else { "Pages" });
+                        ui.separator();
+                        for page in Page::all() {
+                            self.nav_button(ui, *page);
+                        }
+                    });
                 });
-            });
+        }
 
         egui::CentralPanel::default().show(ui, |ui| {
             egui::ScrollArea::vertical()
@@ -585,6 +604,7 @@ impl eframe::App for SdrApp {
         if self.pending > 0 {
             ui.ctx().request_repaint();
         }
+        self.handle_global_hotkeys(ui.ctx());
         self.draw_overlay(ui.ctx());
     }
 }
@@ -607,6 +627,7 @@ mod parity_tests {
         const ALLOWED: &[char] = &['\u{00b0}', '\u{00d7}', '\u{00b7}', '\u{2026}'];
         let sources: &[(&str, &str)] = &[
             ("mod.rs", include_str!("mod.rs")),
+            ("help_center.rs", include_str!("help_center.rs")),
             ("theme.rs", include_str!("theme.rs")),
             ("jobs.rs", include_str!("jobs.rs")),
             ("menu.rs", include_str!("menu.rs")),

@@ -1,42 +1,147 @@
-//! Top menu bar and modal overlays (Command Palette, Shortcuts, Licenses, About).
+//! Craft-standard top menu bar, hotkeys, and modal overlays
+//! (Command Palette, Keyboard Shortcuts, Help Center, Licenses, About).
 
+use super::help_center::{self, HelpCenterTab};
 use super::*;
 
+struct ShortcutRow {
+    group: &'static str,
+    keys: &'static str,
+    action: &'static str,
+}
+
+const SHORTCUTS: &[ShortcutRow] = &[
+    ShortcutRow {
+        group: "General",
+        keys: "Ctrl+Shift+P",
+        action: "Open Command Palette",
+    },
+    ShortcutRow {
+        group: "General",
+        keys: "F1",
+        action: "Open Keyboard Shortcuts",
+    },
+    ShortcutRow {
+        group: "General",
+        keys: "Ctrl+,",
+        action: "Open Settings / Preferences",
+    },
+    ShortcutRow {
+        group: "General",
+        keys: "Ctrl+Q",
+        action: "Quit SDRCraft",
+    },
+    ShortcutRow {
+        group: "View",
+        keys: "Ctrl+B",
+        action: "Toggle Navigation Sidebar",
+    },
+    ShortcutRow {
+        group: "View",
+        keys: "Ctrl+Wheel",
+        action: "Zoom UI scale in / out",
+    },
+    ShortcutRow {
+        group: "View",
+        keys: "Click % pill",
+        action: "Reset UI zoom to 100%",
+    },
+];
+
 impl SdrApp {
+    pub(super) fn handle_global_hotkeys(&mut self, ctx: &egui::Context) {
+        let (palette, shortcuts, toggle_sidebar, prefs, quit) = ctx.input(|i| {
+            let cmd = i.modifiers.command;
+            let shift = i.modifiers.shift;
+            (
+                cmd && shift && i.key_pressed(egui::Key::P),
+                i.key_pressed(egui::Key::F1),
+                cmd && !shift && i.key_pressed(egui::Key::B),
+                cmd && !shift && i.key_pressed(egui::Key::Comma),
+                cmd && !shift && i.key_pressed(egui::Key::Q),
+            )
+        });
+        if palette {
+            self.overlay = Overlay::Palette;
+        } else if shortcuts {
+            self.overlay = Overlay::Shortcuts;
+        } else if toggle_sidebar {
+            self.show_sidebar = !self.show_sidebar;
+        } else if prefs {
+            self.page = Page::Settings;
+        } else if quit {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+
     pub(super) fn menu_bar(&mut self, ui: &mut egui::Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("File", |ui| {
-                if ui.button("Status").clicked() {
+                if ui.button("Refresh Status").clicked() {
                     self.page = Page::Status;
                     self.spawn_status();
                     ui.close();
                 }
-                if ui.button("Quit").clicked() {
+                if ui.button("Settings / Preferences...  (Ctrl+,)").clicked() {
+                    self.page = Page::Settings;
+                    ui.close();
+                }
+                ui.separator();
+                if ui.button("Quit  (Ctrl+Q)").clicked() {
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                     ui.close();
                 }
             });
+
             ui.menu_button("Edit", |ui| {
-                if ui.button("Settings").clicked() {
+                if ui.button("Copy Tuned Frequency").clicked() {
+                    ui.ctx().copy_text(format!("{:.4} MHz", self.tune_mhz));
+                    self.note(format!("copied {:.4} MHz", self.tune_mhz));
+                    ui.close();
+                }
+                if ui.button("Copy Raw JSON").clicked() {
+                    ui.ctx().copy_text(self.raw.clone());
+                    self.note("copied raw JSON snapshot");
+                    ui.close();
+                }
+                ui.separator();
+                if ui.button("Preferences...  (Ctrl+,)").clicked() {
                     self.page = Page::Settings;
                     ui.close();
                 }
             });
+
             ui.menu_button("View", |ui| {
-                if ui.button("Dark").clicked() {
-                    self.dark_mode = true;
+                if ui
+                    .checkbox(&mut self.show_sidebar, "Show Sidebar  (Ctrl+B)")
+                    .changed()
+                {
                     ui.close();
                 }
-                if ui.button("Light").clicked() {
-                    self.dark_mode = false;
-                    ui.close();
-                }
-                if ui.button("English").clicked() {
-                    self.lang_de = false;
-                    ui.close();
-                }
-                if ui.button("Deutsch").clicked() {
-                    self.lang_de = true;
+                ui.separator();
+                ui.menu_button("Interface Theme", |ui| {
+                    if ui.selectable_label(self.dark_mode, "Dark").clicked() {
+                        self.dark_mode = true;
+                        ui.close();
+                    }
+                    if ui.selectable_label(!self.dark_mode, "Light").clicked() {
+                        self.dark_mode = false;
+                        ui.close();
+                    }
+                });
+                ui.menu_button("Language", |ui| {
+                    if ui.selectable_label(!self.lang_de, "English").clicked() {
+                        self.lang_de = false;
+                        ui.close();
+                    }
+                    if ui.selectable_label(self.lang_de, "Deutsch").clicked() {
+                        self.lang_de = true;
+                        ui.close();
+                    }
+                });
+                ui.separator();
+                if ui.button("Listen").clicked() {
+                    self.page = Page::Overview;
                     ui.close();
                 }
                 if ui.button("Spectrum").clicked() {
@@ -48,66 +153,142 @@ impl SdrApp {
                     ui.close();
                 }
             });
-            ui.menu_button("Insert", |ui| {
-                if ui.button("Stations").clicked() {
+
+            ui.menu_button("Tuner", |ui| {
+                if ui.button("Scan Devices").clicked() {
+                    self.spawn_devices();
+                    ui.close();
+                }
+                if ui.button("Use Demo Mode").clicked() {
+                    self.spawn_mock(Some(true));
+                    self.spawn_devices();
+                    self.spawn_spectrum();
+                    ui.close();
+                }
+                if ui.button("Try Hardware (rtl_tcp)").clicked() {
+                    self.spawn_mock(Some(false));
+                    self.spawn_devices();
+                    self.spawn_spectrum();
+                    ui.close();
+                }
+                if ui.button("Use RSP1B (sdrcraft-rsp)").clicked() {
+                    self.spawn_front("rsp1b");
+                    ui.close();
+                }
+                ui.separator();
+                if ui.button("Stations & Presets").clicked() {
                     self.page = Page::Stations;
                     ui.close();
                 }
             });
-            ui.menu_button("Modify", |ui| {
-                if ui.button("Tools").clicked() {
+
+            ui.menu_button("Demod", |ui| {
+                let audio_text = if self.audio_running {
+                    "Stop Audio Relay"
+                } else {
+                    "Start Audio Relay"
+                };
+                if ui.button(audio_text).clicked() {
+                    self.spawn_audio_toggle();
+                    ui.close();
+                }
+                if ui
+                    .checkbox(&mut self.live_sweep, "Live Spectrum Sweep")
+                    .changed()
+                {
+                    ui.close();
+                }
+                ui.separator();
+                if ui.button("Tools & Decoders").clicked() {
                     self.page = Page::Tools;
                     ui.close();
                 }
             });
+
             ui.menu_button("Commands", |ui| {
-                if ui.button("Command Palette").clicked() {
+                if ui.button("Command Palette...  (Ctrl+Shift+P)").clicked() {
                     self.overlay = Overlay::Palette;
                     ui.close();
                 }
-                if ui.button("Refresh status").clicked() {
+                if ui.button("Refresh Status").clicked() {
                     self.spawn_status();
                     ui.close();
                 }
+                if ui.button("Copy Practice Tapes (Morse/RTTY/APRS)").clicked() {
+                    self.spawn_decode();
+                    ui.close();
+                }
             });
+
             ui.menu_button("Window", |ui| {
-                if ui.button("Chat").clicked() {
-                    self.page = Page::Chat;
-                    ui.close();
-                }
-                if ui.button("Logs").clicked() {
-                    self.page = Page::Logs;
-                    ui.close();
-                }
-                if ui.button("Raw JSON").clicked() {
-                    self.page = Page::Raw;
-                    ui.close();
-                }
-            });
-            ui.menu_button("Help", |ui| {
-                if ui.button("SDR Primer / Help").clicked() {
-                    self.page = Page::Help;
+                if ui.button("Reset Layout").clicked() {
+                    self.show_sidebar = true;
+                    ui.ctx().set_zoom_factor(1.0);
+                    self.zoom_saved = 1.0;
                     ui.close();
                 }
                 ui.separator();
-                if ui.button("Command Palette").clicked() {
+                for page in Page::all() {
+                    if ui
+                        .selectable_label(self.page == *page, page.label())
+                        .clicked()
+                    {
+                        self.page = *page;
+                        ui.close();
+                    }
+                }
+            });
+
+            ui.menu_button("Help", |ui| {
+                if ui.button("Command Palette...  (Ctrl+Shift+P)").clicked() {
                     self.overlay = Overlay::Palette;
                     ui.close();
                 }
-                if ui.button("Keyboard Shortcuts").clicked() {
+                if ui.button("Keyboard Shortcuts...  (F1)").clicked() {
                     self.overlay = Overlay::Shortcuts;
                     ui.close();
                 }
-                if ui.button("Licenses").clicked() {
+                ui.separator();
+                if ui.button("Getting Started...").clicked() {
+                    self.open_help_center(HelpCenterTab::GetStarted);
+                    ui.close();
+                }
+                if ui.button("Usage (GUI, CLI & MCP)...").clicked() {
+                    self.open_help_center(HelpCenterTab::Usage);
+                    ui.close();
+                }
+                if ui.button("Tips & Tricks...").clicked() {
+                    self.open_help_center(HelpCenterTab::Tips);
+                    ui.close();
+                }
+                if ui.button("Common Pitfalls & Safety...").clicked() {
+                    self.open_help_center(HelpCenterTab::Pitfalls);
+                    ui.close();
+                }
+                if ui.button("Planned Extensions...").clicked() {
+                    self.open_help_center(HelpCenterTab::Planned);
+                    ui.close();
+                }
+                if ui.button("Project Files & Docs...").clicked() {
+                    self.open_help_center(HelpCenterTab::ProjectDocs);
+                    ui.close();
+                }
+                ui.separator();
+                if ui.button("Licenses & Notices...").clicked() {
                     self.overlay = Overlay::Licenses;
                     ui.close();
                 }
-                if ui.button("About").clicked() {
+                if ui.button("About SDRCraft").clicked() {
                     self.overlay = Overlay::About;
                     ui.close();
                 }
             });
         });
+    }
+
+    pub(super) fn open_help_center(&mut self, tab: HelpCenterTab) {
+        self.help_center_tab = tab;
+        self.overlay = Overlay::HelpCenter;
     }
 
     pub(super) fn draw_overlay(&mut self, ctx: &egui::Context) {
@@ -118,33 +299,115 @@ impl SdrApp {
         let title = match which {
             Overlay::Palette => "Command Palette",
             Overlay::Shortcuts => "Keyboard Shortcuts",
-            Overlay::Licenses => "Licenses",
-            Overlay::About => "About",
+            Overlay::HelpCenter => "SDRCraft Help Center",
+            Overlay::Licenses => "Licenses & Notices",
+            Overlay::About => "About SDRCraft",
             Overlay::None => return,
         };
+        let default_size = match which {
+            Overlay::HelpCenter => egui::vec2(760.0, 520.0),
+            Overlay::Palette | Overlay::Shortcuts => egui::vec2(460.0, 380.0),
+            Overlay::Licenses | Overlay::About => egui::vec2(480.0, 260.0),
+            Overlay::None => egui::vec2(400.0, 300.0),
+        };
         let mut open = true;
-        egui::Window::new(title).open(&mut open).show(ctx, |ui| {
-            match which {
+        egui::Window::new(title)
+            .open(&mut open)
+            .default_size(default_size)
+            .resizable(true)
+            .show(ctx, |ui| match which {
                 Overlay::Palette => {
-                    for page in Page::all() {
-                        if ui.button(page.label()).clicked() {
-                            self.page = *page;
+                    ui.horizontal(|ui| {
+                        ui.label("Filter:");
+                        ui.text_edit_singleline(&mut self.palette_filter);
+                    });
+                    ui.separator();
+                    let q = self.palette_filter.trim().to_ascii_lowercase();
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        for page in Page::all() {
+                            let label = page.label();
+                            if (q.is_empty() || label.to_ascii_lowercase().contains(&q))
+                                && ui.button(format!("Page: {label}")).clicked()
+                            {
+                                self.page = *page;
+                                self.overlay = Overlay::None;
+                            }
+                        }
+                        if (q.is_empty() || "refresh status".contains(&q))
+                            && ui.button("Action: Refresh Status").clicked()
+                        {
+                            self.spawn_status();
                             self.overlay = Overlay::None;
                         }
-                    }
+                        if (q.is_empty() || "toggle audio".contains(&q))
+                            && ui.button("Action: Toggle Audio Relay").clicked()
+                        {
+                            self.spawn_audio_toggle();
+                            self.overlay = Overlay::None;
+                        }
+                        if (q.is_empty() || "help center".contains(&q))
+                            && ui.button("Action: Open Help Center").clicked()
+                        {
+                            self.open_help_center(HelpCenterTab::GetStarted);
+                        }
+                    });
                 }
                 Overlay::Shortcuts => {
-                    ui.label("Ctrl+wheel zooms the window. Click the percent to reset.");
+                    ui.horizontal(|ui| {
+                        ui.label("Filter:");
+                        ui.text_edit_singleline(&mut self.shortcuts_filter);
+                    });
+                    ui.separator();
+                    let q = self.shortcuts_filter.trim().to_ascii_lowercase();
+                    egui::Grid::new("shortcuts_grid")
+                        .striped(true)
+                        .num_columns(3)
+                        .show(ui, |ui| {
+                            ui.strong("Group");
+                            ui.strong("Shortcut");
+                            ui.strong("Action");
+                            ui.end_row();
+                            for row in SHORTCUTS {
+                                if q.is_empty()
+                                    || row.group.to_ascii_lowercase().contains(&q)
+                                    || row.keys.to_ascii_lowercase().contains(&q)
+                                    || row.action.to_ascii_lowercase().contains(&q)
+                                {
+                                    ui.label(row.group);
+                                    ui.monospace(row.keys);
+                                    ui.label(row.action);
+                                    ui.end_row();
+                                }
+                            }
+                        });
+                }
+                Overlay::HelpCenter => {
+                    help_center::draw_help_center_body(
+                        ui,
+                        &mut self.help_center_tab,
+                        &mut self.help_doc_idx,
+                    );
                 }
                 Overlay::Licenses => {
-                    ui.label("SDRCraft is MIT OR Apache-2.0. See LICENSE-MIT and LICENSE-APACHE.");
+                    ui.heading("SDRCraft Legal & Safety Notices");
+                    ui.add_space(6.0);
+                    ui.label("License: Dual-licensed under MIT OR Apache-2.0. See LICENSE-MIT, LICENSE-APACHE, NOTICE, and ATTRIBUTION.md.");
+                    ui.add_space(4.0);
+                    ui.label("Safety: Compiled with #![forbid(unsafe_code)] and zero-panic clippy lints (unwrap_used, expect_used, panic, todo, unimplemented denied).");
+                    ui.add_space(4.0);
+                    ui.label("RF Policy: Receive-only by construction. No transmit command or TX path exists in this binary.");
                 }
                 Overlay::About => {
-                    ui.label("SDRCraft receives with an RTL-SDR stick or mock data. This build does not transmit. A licensed amateur uses a separate radio. Explorers carry a registered 406 MHz locator beacon. See docs/TRANSMIT_BOXES_AND_BEACONS.md.");
+                    ui.heading(format!("SDRCraft v{}", env!("CARGO_PKG_VERSION")));
+                    ui.add_space(6.0);
+                    ui.label("Pure-Rust receive-only desktop radio workstation (ArtCraft 3-tier: sdrcraft-core, sdrcraft-mcp, sdrcraft-app).");
+                    ui.add_space(4.0);
+                    ui.label("100% Safe Rust (#![forbid(unsafe_code)]). Receives via rtl_tcp, sdrcraft-rsp (SDRplay RSP1B), or Demo Mode.");
+                    ui.add_space(4.0);
+                    ui.label("This build does not transmit. Explorers carry a registered 406 MHz locator beacon (docs/TRANSMIT_BOXES_AND_BEACONS.md).");
                 }
                 Overlay::None => {}
-            }
-        });
+            });
         if !open {
             self.overlay = Overlay::None;
         }
