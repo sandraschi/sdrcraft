@@ -13,7 +13,7 @@ Legacy repo was NOT modified during this reconnaissance (read-only `Get-Content`
 
 ## 1. Bucket & Privilege-Split / Hidden Binary Audit
 
-**Verdict: Pure-Rust `Bucket B` — Clean Hardware / Bench Instrument / Local IoT. No privilege split, no host-plugin, no defer.**
+**Verdict: Pure-Rust `Bucket B` - Clean Hardware / Bench Instrument / Local IoT. No privilege split, no host-plugin, no defer.**
 
 | Probe | Result |
 |---|---|
@@ -22,12 +22,12 @@ Legacy repo was NOT modified during this reconnaissance (read-only `Get-Content`
 | `bin/` | ABSENT |
 | `src-tauri/` | ABSENT (lives as `native/`, see above) |
 | `zed-extension/` / root `Cargo.toml` | ABSENT |
-| `docker/gnuradio/` + `docker-compose.yml` | PRESENT: `gnuradio-demod` sidecar (container `8000` -> host `11223`), `RTL_TCP_HOST/HOST`, NOT a privilege boundary — plain TCP/HTTP demod service. Kept as external sidecar, driven from Rust via `reqwest`. |
+| `docker/gnuradio/` + `docker-compose.yml` | PRESENT: `gnuradio-demod` sidecar (container `8000` -> host `11223`), `RTL_TCP_HOST/HOST`, NOT a privilege boundary - plain TCP/HTTP demod service. Kept as external sidecar, driven from Rust via `reqwest`. |
 | `scripts/start-rtl-tcp.ps1` | Host-side `rtl_tcp` launcher (USB dongle -> TCP `:1234`). Userland, no elevation. |
 | Host-plugin (`import bpy`, `pcbnew`, FreeCAD) | ABSENT |
 | CUDA/PyTorch (`.safetensors`, `triton`, `diffusers`) | ABSENT |
 
-**Triage reference:** `FLEET_TRIAGE_AND_PYPI_TRANSPILATION.md` §3.2 Group 2 explicitly lists `sdr-mcp, openbci-mcp, lidar-mcp` as prime Bucket B candidates: high-throughput binary byte streams (IQ samples) where Python GIL/GC drops packets; Rust + `egui` renders live waterfall at 60+ FPS zero-copy. Target crates: `tokio::net::UdpSocket`, `tokio-serial`, `egui TextureHandle::set`. For SDR specifically: `rtl_tcp` is a trivial length-prefixed IQ-over-TCP protocol — ~150 lines of `tokio::net::TcpStream` replaces `pyrtlsdr`; 2048-pt FFT via `realfft`/`rustfft` replaces `numpy/scipy`; `tokio-tungstenite` replaces `websockets`; `cpal` replaces `sounddevice`.
+**Triage reference:** `FLEET_TRIAGE_AND_PYPI_TRANSPILATION.md` §3.2 Group 2 explicitly lists `sdr-mcp, openbci-mcp, lidar-mcp` as prime Bucket B candidates: high-throughput binary byte streams (IQ samples) where Python GIL/GC drops packets; Rust + `egui` renders live waterfall at 60+ FPS zero-copy. Target crates: `tokio::net::UdpSocket`, `tokio-serial`, `egui TextureHandle::set`. For SDR specifically: `rtl_tcp` is a trivial length-prefixed IQ-over-TCP protocol - ~150 lines of `tokio::net::TcpStream` replaces `pyrtlsdr`; 2048-pt FFT via `realfft`/`rustfft` replaces `numpy/scipy`; `tokio-tungstenite` replaces `websockets`; `cpal` replaces `sounddevice`.
 
 ---
 
@@ -45,7 +45,7 @@ No shared SQLite database. Contention surface is USB hardware + TCP ports.
 | FM audio relay UDP | `7355` (`SDR_AUDIO_HOST/PORT`, mode `udp`) | Read-only subscriber; never binds exclusively during parity probes. |
 | Spectrum WebSocket (`sdr_spectrum start_websocket`) | `8765` (`localhost`) | Rust serves its own stream only on explicit user action; probes use `websocket_status`, never `start`. |
 
-**USB dongle (RTL2832U/R820T2, 24 MHz–1.766 GHz):** single-opener device. Rule: if legacy `sdr-mcp` holds the dongle, Rust uses `Vendor::Demo` deterministic IQ + recorded fixtures. Live USB probe only after legacy released it.
+**USB dongle (RTL2832U/R820T2, 24 MHz-1.766 GHz):** single-opener device. Rule: if legacy `sdr-mcp` holds the dongle, Rust uses `Vendor::Demo` deterministic IQ + recorded fixtures. Live USB probe only after legacy released it.
 **Legacy running check:** `fleet-start.config.ps1` Kind `uvicorn-web-app` + `vite-npm`; before Phase 5 live probe, verify with port probe whether `:11119`/`:11118` are up. Either way legacy files stay untouched (`git -C ../sdr-mcp status -s` must stay clean).
 
 ---
@@ -83,10 +83,10 @@ Source of truth: `src/sdr_mcp/server.py` (7 `@mcp.tool`) + `src/sdr_mcp/tools/*.
 | | `start` (frequency_mhz required, range-checked, mode, source, rtl host/port, gain=20.0) | `GnuradioStart { mhz, mode, source, host, port, gain }` | `gnuradio start --mhz --mode` | `sdr.gnuradio_start` + alias |
 | | `stop` (also stops audio relay) | `GnuradioStop` | `gnuradio stop` | `sdr.gnuradio_stop` + alias |
 | | `list_devices` | `GnuradioDevices { source }` | `gnuradio devices` | `sdr.gnuradio_devices` + alias |
-| `sdr_agentic_assist` (SEP-1577 `ctx.sample`) | `goal: str` | — (L2 sampling helper, port as thin prompt wrapper or drop; NOT a hardware command) | `assist --goal` | `sdr.agentic_assist` + alias |
-| `sdr_sampling_hint` (SEP-1577) | `topic: str` | — (same) | `hint --topic` | `sdr.sampling_hint` + alias |
+| `sdr_agentic_assist` (SEP-1577 `ctx.sample`) | `goal: str` | - (L2 sampling helper, port as thin prompt wrapper or drop; NOT a hardware command) | `assist --goal` | `sdr.agentic_assist` + alias |
+| `sdr_sampling_hint` (SEP-1577) | `topic: str` | - (same) | `hint --topic` | `sdr.sampling_hint` + alias |
 
-**Intentionally excluded / delegated:** `audio_stream.py` + `fm_demod.py` native-Python FM path is dead code (ASSESSMENT.md §5 — `sdr_gnuradio` sidecar is the live path). Rust implements FM/AM/SSB via sidecar client + optional `rustfft` native demod later; no `pyrtlsdr`/`numpy` vendored. Local LanceDB/fastembed: none present, nothing to delegate. `web_api.py` regex NLU `parse_chat_command`: NOT ported (replaced by L3 Chat via `llm.rs` `gemma4:12b`).
+**Intentionally excluded / delegated:** `audio_stream.py` + `fm_demod.py` native-Python FM path is dead code (ASSESSMENT.md §5 - `sdr_gnuradio` sidecar is the live path). Rust implements FM/AM/SSB via sidecar client + optional `rustfft` native demod later; no `pyrtlsdr`/`numpy` vendored. Local LanceDB/fastembed: none present, nothing to delegate. `web_api.py` regex NLU `parse_chat_command`: NOT ported (replaced by L3 Chat via `llm.rs` `gemma4:12b`).
 **Fleet-standard additions:** `status`, `bridge.{event,speak,webhook}`, `llm.{chat,models}` (from kernel, verbatim).
 
 ---
@@ -117,7 +117,7 @@ No `.env` / `.env.example` at legacy root (stamp scan found only `SDR_MCP_MOCK`,
 
 `src/sdr_mcp/` (20 files; `__pycache__` ignored):
 
-- Core wire spec (read for Phase 2): `capture.py` (pyrtlsdr wrap + `asyncio.to_thread`), `mock_capture.py` + `mock_iq.py` (Demo oracle vectors), `processor.py` (2048-pt Hamming FFT, peak detect, 100-line waterfall), `fm_demod.py` (dead native path — see §3), `frequency_db.py` (11 stations + schedules), `online_db.py` (radio-browser shapes), `gnuradio_client.py` (`start_demod/stop/status/is_reachable` shapes), `websocket_server.py` (ws protocol + remote tune/gain commands), `audio_stream.py` (UDP relay), `handlers/device.py` (tune/scan semantics, `MIN/MAX_FREQ_MHZ`), `handlers/gnuradio_ops.py` (mode/source whitelists, range checks), `handlers/spectrum.py`, `handlers/stations.py`, `handlers/online.py`, `handlers/state.py` (`should_use_mock`, semaphore), `handlers/health.py`.
+- Core wire spec (read for Phase 2): `capture.py` (pyrtlsdr wrap + `asyncio.to_thread`), `mock_capture.py` + `mock_iq.py` (Demo oracle vectors), `processor.py` (2048-pt Hamming FFT, peak detect, 100-line waterfall), `fm_demod.py` (dead native path - see §3), `frequency_db.py` (11 stations + schedules), `online_db.py` (radio-browser shapes), `gnuradio_client.py` (`start_demod/stop/status/is_reachable` shapes), `websocket_server.py` (ws protocol + remote tune/gain commands), `audio_stream.py` (UDP relay), `handlers/device.py` (tune/scan semantics, `MIN/MAX_FREQ_MHZ`), `handlers/gnuradio_ops.py` (mode/source whitelists, range checks), `handlers/spectrum.py`, `handlers/stations.py`, `handlers/online.py`, `handlers/state.py` (`should_use_mock`, semaphore), `handlers/health.py`.
 - Ceremony (DO NOT port): `server.py` (FastMCP reg), `transport.py` (stdio/http switch), `web_api.py` (`asyncio.run` per-request anti-pattern + regex NLU), `cli.py` (click), `async_bridge.py`.
 - Upstream PyPI oracles to read (never vendor): `pyrtlsdr` (rtl_tcp framing), `numpy/scipy` FFT params only.
 
@@ -129,7 +129,7 @@ No file deletes, no SQL writes, no purchases. All mutations are hardware/process
 
 | Mutating command | Effect | Fence |
 |---|---|---|
-| `DeviceSetFreq` / `DeviceSetGain` / `DeviceTunePreset` / `DeviceScan` | Retunes USB dongle / rtl_tcp; scan does N tune-dwell-read cycles (blocks seconds) | `readonly: bool` flag (default false); when `readonly=true`, retune/scan return `isError` diagnostic instead of touching hardware. Scan runs off UI thread via `spawn`, cancellable, dwell-capped. Frequency range-checked (`24–1766 MHz`) before dispatch. |
+| `DeviceSetFreq` / `DeviceSetGain` / `DeviceTunePreset` / `DeviceScan` | Retunes USB dongle / rtl_tcp; scan does N tune-dwell-read cycles (blocks seconds) | `readonly: bool` flag (default false); when `readonly=true`, retune/scan return `isError` diagnostic instead of touching hardware. Scan runs off UI thread via `spawn`, cancellable, dwell-capped. Frequency range-checked (`24-1766 MHz`) before dispatch. |
 | `DeviceMockMode` | Flips live↔synthetic IQ globally | Requires explicit `--on/--off`; never auto-flips during probes. |
 | `SpectrumWsStart` / `WsStop` | Binds `host:port` (default `8765`) | Start requires explicit user action in CLI/UI; `stop` is always safe. Port-in-use → structured `Offline` error, no panic. |
 | `GnuradioStart` / `GnuradioStop` | POSTs demod start to sidecar `:11223`, starts UDP audio relay | `readonly` blocks both; `start` requires `frequency_mhz` + whitelist (`fm/am/usb/lsb`, `rtl_tcp/hackrf`); unknown op → `valid_operations` error, never panic. |
@@ -141,7 +141,7 @@ Shared-DB guards (`SQLITE_OPEN_READ_ONLY`) are N/A (no SQLite in this repo). All
 
 ## 7. L3 `egui` Desktop Oracle Plan (near-identical UI and UX)
 
-Legacy webapp: `web_sota/src/` — 11 routes + chrome. Oracle screenshots go to `docs/parity/legacy/<page>.png` (+ `-<gesture>.png`) at fixed 1440×900 BEFORE Phase 1 code; Rust pairs to `docs/parity/rust/`. Layout source per route: `components/layout/sidebar.tsx` + `pages/<route>.tsx` + the placing component. `node_modules/` never read.
+Legacy webapp: `web_sota/src/` - 11 routes + chrome. Oracle screenshots go to `docs/parity/legacy/<page>.png` (+ `-<gesture>.png`) at fixed 1440×900 BEFORE Phase 1 code; Rust pairs to `docs/parity/rust/`. Layout source per route: `components/layout/sidebar.tsx` + `pages/<route>.tsx` + the placing component. `node_modules/` never read.
 
 | # | Legacy route (`pages/`) | Groups / controls to replicate (order + labels) | Gestures to capture | Golden snapshot name |
 |---|---|---|---|---|
@@ -151,7 +151,7 @@ Legacy webapp: `web_sota/src/` — 11 routes + chrome. Oracle screenshots go to 
 | 4 | `stations.tsx` | Search box, band filter, station table, schedule panel | search `BBC`, by_band `FM` | `stations.png`, `stations-search.png` |
 | 5 | `tools.tsx` | Tool cards per portmanteau op | invoke `status` | `tools.png` |
 | 6 | `apps.tsx` (`common/apps-catalog.ts`) | App catalog grid | open entry | `apps.png` |
-| 7 | `chat.tsx` | NLU chat log + input | ask `what's on 89.5` (L3 answers via `llm.rs`, legacy regex may fail — record both) | `chat.png` |
+| 7 | `chat.tsx` | NLU chat log + input | ask `what's on 89.5` (L3 answers via `llm.rs`, legacy regex may fail - record both) | `chat.png` |
 | 8 | `settings.tsx` | **Fleet standard LLM card (mandatory):** provider select (Ollama `http://127.0.0.1:11434/v1` / LM Studio `http://127.0.0.1:1234/v1` / OpenAI / Anthropic / Custom), editable Base URL + default models (`gemma4:12b`, `gpt-4o-mini`, `claude-sonnet-4-20250514`), API key via `keyring` (never disk), live model elicitation (`/api/tags`, `/v1/models` → dropdown), connection test + status pill; plus SDR targets (`RTL_TCP_HOST/PORT`, sidecar URL) | switch provider, test connection | `settings.png`, `settings-llm-test.png` |
 | 9 | `status.tsx` | Device + sidecar health pills | refresh | `status.png` |
 | 10 | `help.tsx` (`common/help-content.tsx` horizontal tabs) | SDR primer tabs | tab switch | `help.png` |

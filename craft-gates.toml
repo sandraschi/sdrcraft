@@ -1,0 +1,9 @@
+[app]
+name = "sdrcraft"
+crate_ui = "sdrcraft-app"
+locales_offered = ["en", "de"]
+cli_commands = "cargo run -q -p sdrcraft-mcp -- commands --json"
+coverage_floor = 80
+
+[skip]
+coverage = "cargo-llvm-cov not installed on this host"

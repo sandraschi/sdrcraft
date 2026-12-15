@@ -92,6 +92,15 @@ enum Cmd {
         #[arg(long)]
         text: String,
     },
+    /// Print the canonical command catalog as JSON or Markdown.
+    Commands {
+        /// Output JSON object with `commands` array.
+        #[arg(long)]
+        json: bool,
+        /// Output Markdown suitable for `docs/commands.md`.
+        #[arg(long)]
+        markdown: bool,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -284,7 +293,78 @@ async fn main() {
         Cmd::Hint { topic } => emit(hint_payload(&topic)),
         Cmd::DecodeCopy => emit(dispatch(Command::DecodeCopy).await),
         Cmd::DecodeText { mode, text } => emit(dispatch(Command::DecodeText { mode, text }).await),
+        Cmd::Commands { json, markdown } => {
+            if markdown && !json {
+                print!("{}", commands_markdown());
+            } else {
+                emit(commands_json());
+            }
+        }
     }
+}
+
+fn commands_json() -> Value {
+    let items: Vec<Value> = tools_list()
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|entry| {
+            let id = entry.get("name").and_then(Value::as_str).unwrap_or("");
+            let desc = entry
+                .get("description")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let mut params: Vec<String> = entry
+                .get("inputSchema")
+                .and_then(|s| s.get("properties"))
+                .and_then(Value::as_object)
+                .map(|m| m.keys().cloned().collect())
+                .unwrap_or_default();
+            params.sort();
+            json!({
+                "id": id,
+                "description": desc,
+                "parameters": params,
+            })
+        })
+        .collect();
+    json!({ "commands": items })
+}
+
+fn commands_markdown() -> String {
+    let mut out = String::from(
+        "# Commands\n\n\
+         Generated from the canonical tool catalog in `crates/sdrcraft-mcp`.\n\
+         Do not edit by hand: run `cargo run -p sdrcraft-mcp -- commands --markdown > docs/commands.md`.\n\n",
+    );
+    if let Some(items) = tools_list().as_array() {
+        for entry in items {
+            let id = entry.get("name").and_then(Value::as_str).unwrap_or("");
+            let desc = entry
+                .get("description")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let mut params: Vec<String> = entry
+                .get("inputSchema")
+                .and_then(|s| s.get("properties"))
+                .and_then(Value::as_object)
+                .map(|m| m.keys().cloned().collect())
+                .unwrap_or_default();
+            params.sort();
+            out.push_str(&format!("## `{id}`\n\n{desc}\n\n"));
+            if params.is_empty() {
+                out.push_str("No parameters.\n\n");
+            } else {
+                let joined = params
+                    .iter()
+                    .map(|p| format!("`{p}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                out.push_str(&format!("Parameters: {joined}\n\n"));
+            }
+        }
+    }
+    out
 }
 
 fn emit(value: Value) {

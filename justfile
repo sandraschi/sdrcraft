@@ -34,3 +34,7 @@ run-smoke:
 # Production build (GUI + MCP binaries)
 build-release:
     $env:Path = "$env:USERPROFILE\\.cargo\\bin;$env:Path"; cargo build --release --workspace
+
+# Storytold Craft quality gates (text, assets, docs, layers, i18n, commands)
+gates:
+    uv run python ..\mcp-central-docs\scripts\craft-gates.py all --app-root . --keep-going

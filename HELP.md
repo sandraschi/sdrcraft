@@ -23,18 +23,19 @@ Spectrum, waterfall, the seeded station list, and Radio Browser search all go th
 - **RSP1B support** through `sdrcraft-rsp` on 127.0.0.1:1235.
 - **Chat** with a local or cloud model you choose.
 
-## Usage
-
-CLI: `sdrcraft-mcp status` prints JSON. MCP: `sdrcraft-mcp mcp-stdio`. The window smoke check is `sdrcraft --smoke`. Commands, then Refresh status, asks the core for liveness without a dongle.
+## Usage (GUI, CLI & MCP)
 
 ### In the window
 
-Set the frequency to a local FM station, press Tune, and watch its peak in the spectrum.
+Set the frequency to a local FM station, press Tune, and watch its peak in the spectrum. Use Commands -> Refresh status to check core liveness without a dongle.
 
-### MCP tools
+### On the command line
 
-Agents get tools such as `sdr.list_devices`, `sdr.device_status`, `sdr.set_frequency`,
-`sdr.set_gain`, `sdr.tune_preset` and `sdr.scan` (at most 100 steps).
+`sdrcraft-mcp status` prints JSON liveness without hardware. `sdrcraft-mcp commands --json` prints the canonical command catalog. `sdrcraft --smoke` runs the headless window boot check.
+
+### For agents (MCP)
+
+Start the stdio server with `sdrcraft-mcp mcp-stdio`. Agents get tools such as `sdr.list_devices`, `sdr.device_status`, `sdr.set_frequency`, `sdr.set_gain`, `sdr.tune_preset`, `sdr.scan` (at most 100 steps), and `sdr.decode_text`.
 
 ## Below 24 MHz
 
@@ -78,7 +79,7 @@ The whip in the box is why the first session feels empty. It is long enough for 
 
 After that, antennas scale with the wavelength you care about. A two-rod dipole kit is the indoor upgrade. An outdoor vertical or a discone opens VHF and UHF (airband, repeaters, ADS-B). A wire between trees, usually a dipole or a single long wire, is what makes shortwave readable. A Yagi or a log-periodic points at one direction and ignores the rest. A rhombic is that idea stretched into a wire diamond the size of a field. A small loop is the indoor HF answer when you cannot hang wire. The long version, with sizes, is `docs/ANTENNAS.md`.
 
-## Tips
+## Tips & Tricks
 
 A thumb-stick cannot transmit. Larger USB boxes (HackRF, Pluto, LimeSDR Mini) can, and a ham license still applies on amateur bands. That path is not in this binary. If you are going somewhere with no cellular and no satellite terminal, carry a registered 406 MHz personal locator beacon. The note is `docs/TRANSMIT_BOXES_AND_BEACONS.md`.
 
@@ -110,5 +111,8 @@ SDRCraft sits beside the other desktop craft apps (DJCraft, GisCraft, and the re
 
 ## Planned Extensions
 
-No roadmap file in this repo (as of 2026-12-13). Named in the guide as not there yet: live audio
-from the stick in the window, and the RSP1B notch switches (they are in SDRconnect).
+Tracked in [docs/TIERED_PLAN.md](docs/TIERED_PLAN.md) (as of 2026-12-15):
+
+- **Phase A (In Progress)**: Craft quality gates (`craft-gates.py`), modular source split, full Craft Menu Bar + tabbed Help Center, and upstream `craft-i18n` catalogs.
+- **Phase B (Planned)**: Unified Panadapter (Spectrum + GPU-textured Waterfall), click-to-tune, visual passband filter bracket, segmented VFO readout, S-Meter, and band-plan overlays.
+- **Phase C (Planned)**: Multi-mode DSP (WFM, NFM, AM, USB/LSB, CW, squelch, AGC), live-air audio feed into Morse/RTTY/APRS decoders, WAV + SigMF IQ recording/playback, smart band scanner, and RSP1B hardware notch/Bias-T controls.
