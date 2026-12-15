@@ -77,7 +77,7 @@ impl SdrApp {
     pub(super) fn menu_bar(&mut self, ui: &mut egui::Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("File", |ui| {
-                if ui.button("Refresh Status").clicked() {
+                if ui.button(self.tr("ui.action.refresh_status")).clicked() {
                     self.page = Page::Status;
                     self.spawn_status();
                     ui.close();
@@ -87,39 +87,37 @@ impl SdrApp {
                     ui.close();
                 }
                 ui.separator();
-                if ui.button("Quit  (Ctrl+Q)").clicked() {
+                if ui.button(self.tr("ui.menu.quit_shortcut")).clicked() {
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                     ui.close();
                 }
             });
 
             ui.menu_button("Edit", |ui| {
-                if ui.button("Copy Tuned Frequency").clicked() {
+                if ui.button(self.tr("ui.menu.copy_tuned_freq")).clicked() {
                     ui.ctx().copy_text(format!("{:.4} MHz", self.tune_mhz));
                     self.note(format!("copied {:.4} MHz", self.tune_mhz));
                     ui.close();
                 }
-                if ui.button("Copy Raw JSON").clicked() {
+                if ui.button(self.tr("ui.menu.copy_raw_json")).clicked() {
                     ui.ctx().copy_text(self.raw.clone());
                     self.note("copied raw JSON snapshot");
                     ui.close();
                 }
                 ui.separator();
-                if ui.button("Preferences...  (Ctrl+,)").clicked() {
+                if ui.button(self.tr("ui.menu.prefs_shortcut")).clicked() {
                     self.page = Page::Settings;
                     ui.close();
                 }
             });
 
             ui.menu_button("View", |ui| {
-                if ui
-                    .checkbox(&mut self.show_sidebar, "Show Sidebar  (Ctrl+B)")
-                    .changed()
-                {
+                let sidebar_lbl = self.tr("ui.menu.sidebar_shortcut");
+                if ui.checkbox(&mut self.show_sidebar, sidebar_lbl).changed() {
                     ui.close();
                 }
                 ui.separator();
-                ui.menu_button("Interface Theme", |ui| {
+                ui.menu_button(self.tr("ui.menu.interface_theme"), |ui| {
                     if ui.selectable_label(self.dark_mode, "Dark").clicked() {
                         self.dark_mode = true;
                         ui.close();
@@ -155,28 +153,28 @@ impl SdrApp {
             });
 
             ui.menu_button("Tuner", |ui| {
-                if ui.button("Scan Devices").clicked() {
+                if ui.button(self.tr("ui.tuner.scan_devices")).clicked() {
                     self.spawn_devices();
                     ui.close();
                 }
-                if ui.button("Use Demo Mode").clicked() {
+                if ui.button(self.tr("ui.tuner.use_demo_mode")).clicked() {
                     self.spawn_mock(Some(true));
                     self.spawn_devices();
                     self.spawn_spectrum();
                     ui.close();
                 }
-                if ui.button("Try Hardware (rtl_tcp)").clicked() {
+                if ui.button(self.tr("ui.tuner.try_hardware")).clicked() {
                     self.spawn_mock(Some(false));
                     self.spawn_devices();
                     self.spawn_spectrum();
                     ui.close();
                 }
-                if ui.button("Use RSP1B (sdrcraft-rsp)").clicked() {
+                if ui.button(self.tr("ui.tuner.use_rsp1b_full")).clicked() {
                     self.spawn_front("rsp1b");
                     ui.close();
                 }
                 ui.separator();
-                if ui.button("Stations & Presets").clicked() {
+                if ui.button(self.tr("ui.tuner.stations_presets")).clicked() {
                     self.page = Page::Stations;
                     ui.close();
                 }
@@ -192,25 +190,23 @@ impl SdrApp {
                     self.spawn_audio_toggle();
                     ui.close();
                 }
-                if ui
-                    .checkbox(&mut self.live_sweep, "Live Spectrum Sweep")
-                    .changed()
-                {
+                let sweep_lbl = self.tr("ui.demod.live_sweep");
+                if ui.checkbox(&mut self.live_sweep, sweep_lbl).changed() {
                     ui.close();
                 }
                 ui.separator();
-                if ui.button("Tools & Decoders").clicked() {
+                if ui.button(self.tr("ui.demod.tools_decoders")).clicked() {
                     self.page = Page::Tools;
                     ui.close();
                 }
             });
 
             ui.menu_button("Commands", |ui| {
-                if ui.button("Command Palette...  (Ctrl+Shift+P)").clicked() {
+                if ui.button(self.tr("ui.menu.palette_shortcut")).clicked() {
                     self.overlay = Overlay::Palette;
                     ui.close();
                 }
-                if ui.button("Refresh Status").clicked() {
+                if ui.button(self.tr("ui.action.refresh_status")).clicked() {
                     self.spawn_status();
                     ui.close();
                 }
@@ -221,7 +217,7 @@ impl SdrApp {
             });
 
             ui.menu_button("Window", |ui| {
-                if ui.button("Reset Layout").clicked() {
+                if ui.button(self.tr("ui.window.reset_layout")).clicked() {
                     self.show_sidebar = true;
                     ui.ctx().set_zoom_factor(1.0);
                     self.zoom_saved = 1.0;
@@ -240,11 +236,11 @@ impl SdrApp {
             });
 
             ui.menu_button("Help", |ui| {
-                if ui.button("Command Palette...  (Ctrl+Shift+P)").clicked() {
+                if ui.button(self.tr("ui.menu.palette_shortcut")).clicked() {
                     self.overlay = Overlay::Palette;
                     ui.close();
                 }
-                if ui.button("Keyboard Shortcuts...  (F1)").clicked() {
+                if ui.button(self.tr("ui.menu.shortcuts_shortcut")).clicked() {
                     self.overlay = Overlay::Shortcuts;
                     ui.close();
                 }
@@ -278,7 +274,7 @@ impl SdrApp {
                     self.overlay = Overlay::Licenses;
                     ui.close();
                 }
-                if ui.button("About SDRCraft").clicked() {
+                if ui.button(self.tr("ui.menu.about_sdrcraft")).clicked() {
                     self.overlay = Overlay::About;
                     ui.close();
                 }
@@ -334,19 +330,19 @@ impl SdrApp {
                             }
                         }
                         if (q.is_empty() || "refresh status".contains(&q))
-                            && ui.button("Action: Refresh Status").clicked()
+                            && ui.button(self.tr("ui.palette.refresh_status")).clicked()
                         {
                             self.spawn_status();
                             self.overlay = Overlay::None;
                         }
                         if (q.is_empty() || "toggle audio".contains(&q))
-                            && ui.button("Action: Toggle Audio Relay").clicked()
+                            && ui.button(self.tr("ui.palette.toggle_audio")).clicked()
                         {
                             self.spawn_audio_toggle();
                             self.overlay = Overlay::None;
                         }
                         if (q.is_empty() || "help center".contains(&q))
-                            && ui.button("Action: Open Help Center").clicked()
+                            && ui.button(self.tr("ui.palette.open_help")).clicked()
                         {
                             self.open_help_center(HelpCenterTab::GetStarted);
                         }
@@ -389,7 +385,7 @@ impl SdrApp {
                     );
                 }
                 Overlay::Licenses => {
-                    ui.heading("SDRCraft Legal & Safety Notices");
+                    ui.heading(self.tr("ui.dialog.legal_heading"));
                     ui.add_space(6.0);
                     ui.label("License: Dual-licensed under MIT OR Apache-2.0. See LICENSE-MIT, LICENSE-APACHE, NOTICE, and ATTRIBUTION.md.");
                     ui.add_space(4.0);

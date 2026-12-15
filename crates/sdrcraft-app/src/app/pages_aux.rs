@@ -4,7 +4,7 @@ use super::*;
 
 impl SdrApp {
     pub(super) fn page_apphub(&mut self, ui: &mut egui::Ui) {
-        ui.heading("App Hub");
+        ui.heading(self.tr("ui.page.app_hub"));
         ui.small(
             "Adopted targets plus fleet bridge quick-send (blueprint Crossconnect lives here).",
         );
@@ -60,16 +60,16 @@ impl SdrApp {
             field(ui, "Title", &mut self.bridge_title, "event title");
             field(ui, "Summary", &mut self.bridge_summary, "optional");
             ui.horizontal(|ui| {
-                if ui.button("Send event to aiwatcher").clicked() {
+                if ui.button(self.tr("ui.apphub.send_aiwatcher")).clicked() {
                     self.spawn_bridge_event(self.bridge_title.clone(), self.bridge_summary.clone());
                 }
             });
             field(ui, "Speak", &mut self.speak_text, "max 1000 chars");
-            if ui.button("Speak via speech-mcp").clicked() {
+            if ui.button(self.tr("ui.apphub.speak_mcp")).clicked() {
                 self.spawn_speak(self.speak_text.clone());
             }
             field(ui, "Webhook URL", &mut self.bridge_url, "http(s) only");
-            if ui.button("POST webhook").clicked() {
+            if ui.button(self.tr("ui.apphub.post_webhook")).clicked() {
                 let url = self.bridge_url.clone();
                 let title = if self.bridge_title.trim().is_empty() {
                     "sdrcraft-mcp".to_string()
@@ -96,9 +96,9 @@ impl SdrApp {
     }
 
     pub(super) fn page_chat(&mut self, ui: &mut egui::Ui) {
-        ui.heading("AI Command");
+        ui.heading(self.tr("ui.page.ai_command"));
         if self.llm_model.trim().is_empty() {
-            ui.colored_label(RED, "no model selected");
+            ui.colored_label(RED, self.tr("ui.chat.no_model"));
         }
         ui.small(format!(
             "Chat via {} / {} (key in OS vault, never on disk).",
@@ -137,13 +137,13 @@ impl SdrApp {
                 }
             }
         });
-        if ui.button("Clear chat").clicked() {
+        if ui.button(self.tr("ui.chat.clear")).clicked() {
             self.chat_log.clear();
         }
     }
 
     pub(super) fn page_help(&mut self, ui: &mut egui::Ui) {
-        ui.heading("SDR Primer");
+        ui.heading(self.tr("ui.help.primer_heading"));
         ui.small("Horizontal tabs, like the legacy Help page.");
         let tabs = [
             "Tune and listen",
@@ -167,7 +167,7 @@ impl SdrApp {
         match self.help_tab {
             0 => {
                 card_frame(ui, |ui| {
-                    ui.heading("Tuning and bands (0.5 to 1766 MHz)");
+                    ui.heading(self.tr("ui.help.tuning_bands"));
                     ui.label("Enter a frequency in MHz on the Spectrum page (0.5-1766) and press Tune, or pick a band card on Listen.");
                     ui.label("Under 24 MHz (HF / MW / LW): 0.5-24 MHz needs an RTL-SDR Blog v4 (direct sampling) or a native HF radio like the SDRplay RSP1B (1 kHz-2 GHz, 14-bit). A plain R820T2 stick (including Nooelec NESDR Nano 2 Plus) starts near 24-25 MHz.");
                     ui.label("Interesting signals under 24 MHz: DCF77 (77.5 kHz) and WWV/CHU time stations, European LW/MW at night, shortwave broadcast bands (49m/41m/31m/25m/19m), 40m/20m amateur HF (7.074 / 14.074 MHz FT8, 14.0956 MHz WSPR), Shanwick/Gander HF aero & VOLMET, DDH47 weatherfax, and 27 MHz CB.");
@@ -177,28 +177,28 @@ impl SdrApp {
             }
             1 => {
                 card_frame(ui, |ui| {
-                    ui.heading("Spectrum and Waterfall");
+                    ui.heading(self.tr("ui.help.spectrum_waterfall"));
                     ui.label("Refresh spectrum runs a 2048-pt Hamming-windowed rustfft FFT in dB. The peak readout shows the strongest frequency bin.");
                     ui.label("Waterfall accumulates the last 60 rows (newest at the bottom). WebSocket streaming broadcasts live JSON frames on demand.");
                 });
             }
             2 => {
                 card_frame(ui, |ui| {
-                    ui.heading("Stations and Online Search");
+                    ui.heading(self.tr("ui.help.stations_online"));
                     ui.label("11 seeded stations across LW, MW, SW, VHF, and UHF work completely offline with program schedules.");
                     ui.label("Online search queries radio-browser.info (25,000+ internet streams). Signal ID Wiki explains modes like FT8, RTTY, and APRS.");
                 });
             }
             3 => {
                 card_frame(ui, |ui| {
-                    ui.heading("Demo Mode (No Dongle Required)");
+                    ui.heading(self.tr("ui.help.demo_mode"));
                     ui.label("When no RTL-SDR stick or rtl_tcp server is connected, SDRCraft automatically runs in Demo Mode using deterministic synthetic IQ (four demo tones + drift).");
                     ui.label("Spectrum, Waterfall, Scan, Presets, and Play Demo FM (cpal audio) all work out of the box without hardware. Use the top-bar Demo Mode / Try Hardware button to switch.");
                 });
             }
             4 => {
                 card_frame(ui, |ui| {
-                    ui.heading("Hardware and Buying Guide");
+                    ui.heading(self.tr("ui.help.hardware_guide"));
                     ui.label("Cheap RTL2832U + R820T2 TV-tuner sticks (8-bit, ~2.4 MHz BW, e.g. Nooelec NESDR Nano 2 Plus) cover ~25-1750 MHz. They work for FM, airband, and 1090 MHz ADS-B, but overload near strong local stations.");
                     ui.label("SDRplay RSP1B (recommended): 1 kHz-2 GHz, 14-bit, automatic preselection, MW/FM and DAB notches, 4.7 V Bias-T. Hear it in SDRconnect. This window does not open it. Procedure: docs/RSP1B.md.");
                     ui.label("Airspy HF+ Discovery: benchmark HF sensitivity (9 kHz-31 MHz, 60-260 MHz, open drivers), but no UHF.");
@@ -215,21 +215,21 @@ impl SdrApp {
                 ui.small("Full note: docs/ANTENNAS.md. This build only receives.");
             }
             6 => {
-                ui.heading("Police chatter");
+                ui.heading(self.tr("ui.help.police_chatter"));
                 ui.label("It is mostly not a thing anymore, and where the voice is still in the clear the law is local. In the Hollywood era, police, fire, and ambulances used ordinary analog FM. A scanner could follow a pursuit. Many US fire and EMS channels are still like that, and some smaller police departments still are. Large US cities have moved to digital trunking (P25), and a growing share of police channels are encrypted, so a whip hears hiss or nothing. Europe went further: police voice in Austria, Germany, and most of the EU is TETRA, and it is encrypted. You will not hear units being dispatched.");
                 ui.label("Listening to encrypted police radio, or trying to remove that encryption, is unlawful. This program has no decoder for TETRA or for encrypted P25, and it will not grow one. Broadcast FM, shortwave broadcasts, and amateur radio are the listens that stay both audible and ordinary. Airband is technically open AM; some countries still treat it as a private communication. Check before you leave it running.");
-                ui.heading("Terrestrial TV");
+                ui.heading(self.tr("ui.help.terrestrial_tv"));
                 ui.label("Analog television is off the air in Europe and in the United States. What is left is digital: DVB-T or DVB-T2 in Europe, ATSC in North America. A channel is about 6 to 8 MHz wide. This stick stably samples about 2.4 MHz, so it can show you a raised hump in the UHF TV band and cannot assemble a picture. The chip began life as a TV tuner. The WinUSB driver that makes it a software radio replaces the TV driver. Free-to-air television wants that TV mode, or a separate tuner. Pay TV is encrypted on top of the broadcast. This app does not remove that either.");
                 ui.small("Notes: docs/POLICE_AND_TV.md.");
             }
             7 => {
-                ui.heading("Morse and teletype");
+                ui.heading(self.tr("ui.help.morse_rtty"));
                 ui.label("Morse and RTTY are decoded from a practice tape on the Listen page. The same functions will read the air when the stick's audio is in the window. That path is not here yet, so the report says the copy is not live. PSK31, FT8, and JS8 are still for fldigi and WSJT-X. Most of that traffic is below 24 MHz. A Blog v4 can tune there. A plain R820T2 stick cannot.");
-                ui.heading("The phone in Tokyo");
+                ui.heading(self.tr("ui.help.tokyo_1seg"));
                 ui.label("A garakei TV antenna is for 1seg, the mobile slice of Japanese digital terrestrial TV. Tokyo's ISDB-T stations are still on the air from Skytree. Analog TV ended in 2011. In 2026 the stations dropped the 1seg news-and-weather data pages. The program picture continues, including TOKYO MX. One segment is narrow enough that a software radio could capture it. This app has no ISDB-T demodulator, so it will not show the picture. The phone itself still can, in the Tokyo coverage area, if its tuner still works.");
                 ui.heading("Walkie-talkies");
                 ui.label("License-free handhelds in Austria are PMR446, around 446 MHz. The analog ones are plain FM and only carry a short distance, so you hear a worksite or a family if they are nearby. That is a private conversation, not a broadcast. Digital handhelds are not intelligible. This app does not scan them.");
-                ui.heading("Slow text in Austria");
+                ui.heading(self.tr("ui.help.austria_mesh"));
                 ui.label("Three different webs get called this. APRS on 144.800 MHz is the open amateur beacon net: positions and short text, published on purpose. MeshCom is the OeVSV LoRa mesh on 70 cm, also unencrypted and identified by callsign, bridged to APRS. Meshtastic on 868 MHz is the license-free cousin. Its default public channel is readable by every node on that preset. Private channels, and MeshCore, are actually encrypted. This app does not break those. It tunes 144.800 so you can see the bursts. The APRS line in the decoder report is a practice frame, not a station on the air.");
                 ui.small("Note: docs/MORSE_TEXT_AND_HANDHELDS.md.");
             }
@@ -263,7 +263,7 @@ impl SdrApp {
             );
             ui.horizontal(|ui| {
                 field(ui, "Model", &mut self.llm_model, "e.g. gemma4:12b");
-                if ui.button("Elicit models").clicked() {
+                if ui.button(self.tr("ui.settings.elicit_models")).clicked() {
                     self.spawn_chat_models();
                 }
             });
@@ -280,13 +280,13 @@ impl SdrApp {
                 });
             }
             ui.horizontal(|ui| {
-                ui.label("API key");
+                ui.label(self.tr("ui.settings.api_key"));
                 ui.add(
                     egui::TextEdit::singleline(&mut self.llm_key_input)
                         .password(true)
                         .hint_text("stored in OS vault"),
                 );
-                if ui.button("Save key").clicked() {
+                if ui.button(self.tr("ui.settings.save_key")).clicked() {
                     let secret = self.llm_key_input.clone();
                     self.llm_key_input.clear();
                     self.spawn_vault_save(secret);
@@ -298,10 +298,10 @@ impl SdrApp {
                 self.llm_status == "connected",
                 self.llm_status == "not tested",
             );
-            if ui.button("Test connection").clicked() {
+            if ui.button(self.tr("ui.settings.test_conn")).clicked() {
                 self.spawn_chat_models();
             }
-            if ui.button("Save settings").clicked() {
+            if ui.button(self.tr("ui.settings.save_settings")).clicked() {
                 self.save_fields();
                 self.note("settings saved to ui.json");
             }
@@ -320,7 +320,7 @@ impl SdrApp {
     pub(super) fn page_logs(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.heading("Logs");
-            if ui.button("Clear all logs").clicked() {
+            if ui.button(self.tr("ui.logs.clear_all")).clicked() {
                 self.log.clear();
             }
         });
@@ -333,7 +333,7 @@ impl SdrApp {
             .cloned()
             .collect();
         if lines.is_empty() {
-            ui.small("No log entries");
+            ui.small(self.tr("ui.logs.empty"));
         }
         egui::ScrollArea::vertical()
             .max_height(400.0)
@@ -350,7 +350,7 @@ impl SdrApp {
     }
 
     pub(super) fn page_raw(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Raw JSON");
+        ui.heading(self.tr("ui.page.raw_json"));
         ui.small("Latest payload returned by sdrcraft-core (fleet chrome page).");
         egui::ScrollArea::vertical().show(ui, |ui| {
             ui.monospace(&self.raw);

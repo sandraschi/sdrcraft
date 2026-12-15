@@ -82,7 +82,7 @@ impl SdrApp {
         ui.horizontal(|ui| {
             field(ui, "Callsign", &mut self.sched_callsign, "e.g. BBC LW");
             field(ui, "Day", &mut self.sched_day, "optional, e.g. monday");
-            if ui.button("Get schedule").clicked() {
+            if ui.button(self.tr("ui.stations.get_schedule")).clicked() {
                 let day = if self.sched_day.trim().is_empty() {
                     None
                 } else {
@@ -115,7 +115,7 @@ impl SdrApp {
         ui.strong("Online search (radio-browser.info)");
         ui.horizontal(|ui| {
             field(ui, "Query", &mut self.online_query, "e.g. jazz");
-            if ui.button("Search online").clicked() {
+            if ui.button(self.tr("ui.stations.search_online")).clicked() {
                 self.spawn_online_search(self.online_query.clone());
             }
         });
@@ -158,7 +158,7 @@ impl SdrApp {
                     ui.set_min_width(280.0);
                     ui.strong("Device");
                     ui.horizontal_wrapped(|ui| {
-                        if ui.button("List devices").clicked() {
+                        if ui.button(self.tr("ui.tools.list_devices")).clicked() {
                             self.spawn_devices();
                         }
                         if ui.button("Status").clicked() {
@@ -167,10 +167,10 @@ impl SdrApp {
                         if ui.button("Health").clicked() {
                             self.spawn_health();
                         }
-                        if ui.button("Mock on").clicked() {
+                        if ui.button(self.tr("ui.tools.mock_on")).clicked() {
                             self.spawn_mock(Some(true));
                         }
-                        if ui.button("Mock off").clicked() {
+                        if ui.button(self.tr("ui.tools.mock_off")).clicked() {
                             self.spawn_mock(Some(false));
                         }
                     });
@@ -179,10 +179,10 @@ impl SdrApp {
                     ui.set_min_width(280.0);
                     ui.strong("Spectrum & Stream");
                     ui.horizontal_wrapped(|ui| {
-                        if ui.button("Get spectrum").clicked() {
+                        if ui.button(self.tr("ui.tools.get_spectrum")).clicked() {
                             self.spawn_spectrum();
                         }
-                        if ui.button("WS start").clicked() {
+                        if ui.button(self.tr("ui.tools.ws_start")).clicked() {
                             let tx = self.tx.clone();
                             self.rt.spawn(async move {
                                 let _ = tx.send(Job::Status(
@@ -195,7 +195,7 @@ impl SdrApp {
                             });
                             self.pending += 1;
                         }
-                        if ui.button("WS stop").clicked() {
+                        if ui.button(self.tr("ui.tools.ws_stop")).clicked() {
                             let tx = self.tx.clone();
                             self.rt.spawn(async move {
                                 let _ =
@@ -203,7 +203,7 @@ impl SdrApp {
                             });
                             self.pending += 1;
                         }
-                        if ui.button("WS status").clicked() {
+                        if ui.button(self.tr("ui.tools.ws_status")).clicked() {
                             let tx = self.tx.clone();
                             self.rt.spawn(async move {
                                 let _ =
@@ -211,7 +211,7 @@ impl SdrApp {
                             });
                             self.pending += 1;
                         }
-                        if ui.button("Audio status").clicked() {
+                        if ui.button(self.tr("ui.tools.audio_status")).clicked() {
                             let tx = self.tx.clone();
                             self.rt.spawn(async move {
                                 let _ = tx
@@ -226,13 +226,13 @@ impl SdrApp {
                     ui.set_min_width(280.0);
                     ui.strong("Stations & Decoders");
                     ui.horizontal_wrapped(|ui| {
-                        if ui.button("Search BBC").clicked() {
+                        if ui.button(self.tr("ui.tools.search_bbc")).clicked() {
                             self.spawn_stations_search("BBC".to_string(), None);
                         }
-                        if ui.button("LW band").clicked() {
+                        if ui.button(self.tr("ui.tools.lw_band")).clicked() {
                             self.spawn_stations_search(String::new(), Some("LW".to_string()));
                         }
-                        if ui.button("Database stats").clicked() {
+                        if ui.button(self.tr("ui.tools.db_stats")).clicked() {
                             let tx = self.tx.clone();
                             self.rt.spawn(async move {
                                 let _ =
@@ -240,7 +240,7 @@ impl SdrApp {
                             });
                             self.pending += 1;
                         }
-                        if ui.button("Copy practice tapes").clicked() {
+                        if ui.button(self.tr("ui.tools.copy_tapes")).clicked() {
                             self.spawn_decode();
                         }
                     });
@@ -269,16 +269,16 @@ impl SdrApp {
                         );
                     });
                     ui.horizontal_wrapped(|ui| {
-                        if ui.button("Sidecar health").clicked() {
+                        if ui.button(self.tr("ui.tools.sidecar_health")).clicked() {
                             self.spawn_gnuradio_health();
                         }
-                        if ui.button("Start demod").clicked() {
+                        if ui.button(self.tr("ui.tools.start_demod")).clicked() {
                             self.spawn_gnuradio_start(
                                 self.gnuradio_mhz,
                                 self.gnuradio_mode.clone(),
                             );
                         }
-                        if ui.button("Demod status").clicked() {
+                        if ui.button(self.tr("ui.tools.demod_status")).clicked() {
                             let tx = self.tx.clone();
                             self.rt.spawn(async move {
                                 let _ =
@@ -286,7 +286,7 @@ impl SdrApp {
                             });
                             self.pending += 1;
                         }
-                        if ui.button("Stop demod").clicked() {
+                        if ui.button(self.tr("ui.tools.stop_demod")).clicked() {
                             self.spawn_gnuradio_stop();
                         }
                     });
@@ -304,7 +304,7 @@ impl SdrApp {
     pub(super) fn page_status(&mut self, ui: &mut egui::Ui) {
         ui.heading("Status");
         ui.small("Live telemetry from sdrcraft-core (in-process, zero ports).");
-        if ui.button("Refresh telemetry").clicked() {
+        if ui.button(self.tr("ui.status.refresh_telemetry")).clicked() {
             self.spawn_boot();
         }
         let mock = self
@@ -338,12 +338,12 @@ impl SdrApp {
                     sidecar,
                     false,
                 );
-                ui.small("Demod service :11223");
+                ui.small(self.tr("ui.status.demod_service"));
             });
             card_frame(ui, |ui| {
                 ui.strong("Mock IQ");
                 status_pill(ui, if mock { "Active" } else { "Off" }, !mock, mock);
-                ui.small("Synthetic demo stream");
+                ui.small(self.tr("ui.status.synthetic_stream"));
             });
             card_frame(ui, |ui| {
                 ui.strong("Activity");

@@ -2,6 +2,7 @@
 //! L3 launcher: native `eframe` window + `--smoke` headless CI flag.
 
 mod app;
+mod i18n;
 mod registry;
 mod vault;
 

@@ -18,7 +18,7 @@ impl SdrApp {
     }
 
     pub(super) fn page_overview(&mut self, ui: &mut egui::Ui) {
-        ui.heading("What you can hear");
+        ui.heading(self.tr("ui.listen.what_you_hear"));
         ui.label("A notebook, the stick, and the whip from the box will find a few strong FM stations and then look empty. That is the antenna and the band. Pick one. The stick tunes there and the spectrum opens. No dongle: mock data still draws.");
         ui.horizontal_wrapped(|ui| {
             if listen_card(
@@ -145,7 +145,7 @@ impl SdrApp {
         ui.strong("Decoders (Practice Modem)");
         ui.small("Practice tapes and custom text round-trip. Nothing on the air is copied until live stick audio is wired.");
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Copy Morse, RTTY, and APRS").clicked() {
+            if ui.button(self.tr("ui.listen.copy_modes")).clicked() {
                 self.spawn_decode();
             }
             egui::ComboBox::from_id_salt("decode_mode")
@@ -164,7 +164,7 @@ impl SdrApp {
                     .desired_width(180.0)
                     .hint_text("e.g. CQ DE OE1ABC"),
             );
-            if ui.button("Encode & Decode").clicked() {
+            if ui.button(self.tr("ui.listen.encode_decode")).clicked() {
                 let mode = self.decode_mode.clone();
                 let text = self.decode_input.clone();
                 self.spawn_decode_text(mode, text);
@@ -223,7 +223,7 @@ impl SdrApp {
                     if online { "Online" } else { "Offline" },
                     VIOLET,
                 );
-                ui.small("Demod sidecar :11223");
+                ui.small(self.tr("ui.listen.demod_sidecar"));
             });
             card_frame(ui, |ui| {
                 let mhz = self
@@ -234,11 +234,11 @@ impl SdrApp {
                     .map(|hz| hz / 1e6)
                     .unwrap_or(227.0);
                 hero_kpi(ui, "Center Freq", &format!("{mhz:.1} MHz"), EMERALD);
-                ui.small("Retune on Spectrum page");
+                ui.small(self.tr("ui.listen.retune_hint"));
             });
             card_frame(ui, |ui| {
                 hero_kpi(ui, "MCP Bridge", "Online", ACCENT);
-                ui.small("44 tools, in-process");
+                ui.small(self.tr("ui.listen.tools_in_process"));
             });
         });
     }
@@ -247,7 +247,7 @@ impl SdrApp {
         ui.heading("Spectrum");
         ui.small("2048-pt power spectrum in dB, centered on the tuned frequency.");
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Refresh spectrum").clicked() {
+            if ui.button(self.tr("ui.spectrum.refresh")).clicked() {
                 self.spawn_spectrum();
             }
             let sweep_label = if self.live_sweep {
@@ -291,7 +291,7 @@ impl SdrApp {
         spectrum_canvas(ui, &self.spectrum_freqs, &self.spectrum_power);
         ui.separator();
         ui.horizontal(|ui| {
-            ui.label("Center freq (MHz)");
+            ui.label(self.tr("ui.spectrum.center_freq"));
             let tune_lo = if self.front_rsp { 0.001 } else { 0.5 };
             let tune_hi = if self.front_rsp { 2000.0 } else { 1766.0 };
             let tune_speed = if self.tune_mhz < 30.0 { 0.001 } else { 0.5 };
@@ -303,10 +303,10 @@ impl SdrApp {
             if ui.button("Tune").clicked() {
                 self.spawn_tune(self.tune_mhz);
             }
-            if ui.button("Use RSP1B").clicked() {
+            if ui.button(self.tr("ui.spectrum.use_rsp1b")).clicked() {
                 self.spawn_front("rsp1b");
             }
-            if ui.button("Use RTL stick").clicked() {
+            if ui.button(self.tr("ui.spectrum.use_rtl")).clicked() {
                 self.spawn_front("rtl");
             }
             ui.small(if self.front_rsp {
@@ -316,7 +316,8 @@ impl SdrApp {
             });
         });
         ui.horizontal(|ui| {
-            ui.checkbox(&mut self.gain_auto, "Gain auto");
+            let gain_auto_lbl = self.tr("ui.spectrum.gain_auto");
+            ui.checkbox(&mut self.gain_auto, gain_auto_lbl);
             if !self.gain_auto {
                 ui.add(
                     egui::DragValue::new(&mut self.gain_db)
@@ -324,7 +325,7 @@ impl SdrApp {
                         .range(0.0..=49.6),
                 );
             }
-            if ui.button("Set gain").clicked() {
+            if ui.button(self.tr("ui.spectrum.set_gain")).clicked() {
                 let gain = if self.gain_auto {
                     "auto".to_string()
                 } else {
@@ -370,7 +371,7 @@ impl SdrApp {
         ui.heading("Waterfall");
         ui.small("Scrolling signal history, newest at the bottom (60 rows kept).");
         ui.horizontal(|ui| {
-            if ui.button("Refresh (adds a row)").clicked() {
+            if ui.button(self.tr("ui.waterfall.refresh_row")).clicked() {
                 self.spawn_spectrum();
             }
             let sweep_label = if self.live_sweep {

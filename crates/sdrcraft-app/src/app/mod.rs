@@ -322,6 +322,11 @@ impl SdrApp {
         Self::minimal(status_json, runtime, tx, rx)
     }
 
+    pub(super) fn tr(&self, key: &'static str) -> &'static str {
+        let code = if self.lang_de { "de" } else { "en" };
+        crate::i18n::id(code, key)
+    }
+
     /// Raw-payload length for `--smoke` diagnostics.
     pub fn status_len(&self) -> usize {
         self.raw.chars().count()
