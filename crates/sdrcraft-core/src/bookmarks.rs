@@ -128,6 +128,35 @@ pub fn list_json(path: &Path) -> Value {
     })
 }
 
+/// Export all bookmarks as RFC-4180 CSV inside the app exports folder.
+pub fn export_csv(bookmarks_path: &Path) -> Result<(PathBuf, usize), DeviceError> {
+    let items = load_bookmarks(bookmarks_path);
+    let dir = bookmarks_path
+        .parent()
+        .map(|p| p.join("exports"))
+        .unwrap_or_else(|| std::env::temp_dir().join("sdrcraft-exports"));
+    fs::create_dir_all(&dir)
+        .map_err(|e| DeviceError::Protocol(format!("create exports dir: {e}")))?;
+    let ts = chrono::Utc::now().format("%Y%m%d_%H%M%S");
+    let out_path = dir.join(format!("bookmarks_{ts}.csv"));
+    let mut csv = String::from("id,name,freq_mhz,mode,passband_khz,notes\n");
+    for bm in &items {
+        let esc = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
+        csv.push_str(&format!(
+            "{},{},{:.6},{},{:.1},{}\n",
+            esc(&bm.id),
+            esc(&bm.name),
+            bm.freq_mhz,
+            esc(&bm.mode),
+            bm.passband_khz,
+            esc(&bm.notes)
+        ));
+    }
+    fs::write(&out_path, &csv)
+        .map_err(|e| DeviceError::Protocol(format!("write bookmarks csv: {e}")))?;
+    Ok((out_path, items.len()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -194,6 +194,8 @@ pub enum Command {
     SkillRead {
         name: Option<String>,
     },
+    /// Export saved user bookmarks to CSV in the app exports directory.
+    BookmarksExport,
 }
 
 pub(crate) fn ok(data: Value) -> Value {
@@ -669,6 +671,17 @@ pub async fn dispatch(cmd: Command) -> Value {
                     "Unknown skill '{n}'. Call sdr.skill_read without name to list bundled skills."
                 ))),
                 },
+            }
+        }
+        Command::BookmarksExport => {
+            let path = bookmarks::default_bookmarks_path();
+            match bookmarks::export_csv(&path) {
+                Ok((out, count)) => ok(json!({
+                    "success": true,
+                    "path": out.display().to_string(),
+                    "count": count,
+                })),
+                Err(e) => fail(e),
             }
         }
     }

@@ -297,6 +297,12 @@ List bundled Agent Skills (omit name) or read one skill's SKILL.md body.
 
 Parameters: `name`
 
+## `sdr.bookmarks_export`
+
+Export saved user frequency bookmarks to CSV.
+
+No parameters.
+
 ## `sdr_device`
 
 LEGACY alias: device ops via operation=list|initialize|status|health|set_frequency|set_gain|tune_preset|scan|mock_mode.

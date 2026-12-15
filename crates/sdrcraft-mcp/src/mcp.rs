@@ -75,6 +75,7 @@ pub(crate) fn tools_list() -> Value {
         tool("sdr.bookmark_add", "Save a frequency bookmark (name, freq_mhz, mode, notes).", &[("name", "string"), ("freq_mhz", "number"), ("mode", "string"), ("notes", "string")], &["name", "freq_mhz"]),
         tool("sdr.bookmark_delete", "Delete a user frequency bookmark by id.", &[("id", "string")], &["id"]),
         tool("sdr.skill_read", "List bundled Agent Skills (omit name) or read one skill's SKILL.md body.", &[("name", "string")], &[]),
+        tool("sdr.bookmarks_export", "Export saved user frequency bookmarks to CSV.", &[], &[]),
         // -- legacy portmanteau aliases (5) --
         tool("sdr_device", "LEGACY alias: device ops via operation=list|initialize|status|health|set_frequency|set_gain|tune_preset|scan|mock_mode.", &[("operation", "string")], &[]),
         tool("sdr_spectrum", "LEGACY alias: operation=spectrum|waterfall|start_websocket|stop_websocket|websocket_status|audio_status.", &[("operation", "string")], &[]),
@@ -398,6 +399,7 @@ async fn dispatch_named(name: &str, args: &Value) -> Value {
         "sdr.skill_read" => Command::SkillRead {
             name: opt_string(args, "name"),
         },
+        "sdr.bookmarks_export" => Command::BookmarksExport,
         "sdr.set_frequency" => match req_f64(args, "mhz", "set_frequency") {
             Ok(mhz) => Command::DeviceSetFreq { mhz },
             Err(message) => return err(message),
