@@ -1,0 +1,665 @@
+//! RF domain pages (Listen, Spectrum, Waterfall) and canvas renderers.
+
+use super::*;
+
+impl SdrApp {
+    pub(super) fn demo_banner(&self, ui: &mut egui::Ui) {
+        ui.horizontal(|ui| {
+            status_pill(ui, "Demo data - no dongle required", false, true);
+            ui.small("Synthetic IQ drives spectrum, waterfall and scan.");
+        });
+    }
+
+    pub(super) fn open_listen(&mut self, mhz: f64) {
+        self.tune_mhz = mhz;
+        self.spawn_tune(mhz);
+        self.spawn_spectrum();
+        self.page = Page::Spectrum;
+    }
+
+    pub(super) fn page_overview(&mut self, ui: &mut egui::Ui) {
+        ui.heading("What you can hear");
+        ui.label("A notebook, the stick, and the whip from the box will find a few strong FM stations and then look empty. That is the antenna and the band. Pick one. The stick tunes there and the spectrum opens. No dongle: mock data still draws.");
+        ui.horizontal_wrapped(|ui| {
+            if listen_card(
+                ui,
+                "FM broadcast",
+                "88-108 MHz",
+                "A few loud local stations on the whip. Extend it and move the stick to a window.",
+                "Tune 98 MHz",
+                EMERALD,
+            ) {
+                self.scan_start = 88.0;
+                self.scan_end = 108.0;
+                self.scan_step = 0.2;
+                self.open_listen(98.0);
+            }
+            if listen_card(
+                ui,
+                "Airband",
+                "118-137 MHz",
+                "Aircraft and towers, still plain AM. Some countries treat this as non-public. A vertical whip helps.",
+                "Tune 125 MHz",
+                SKY,
+            ) {
+                self.open_listen(125.0);
+            }
+            if listen_card(
+                ui,
+                "Aircraft beacons",
+                "1090 MHz",
+                "ADS-B. The short whip is finally about the right length. You see the carriers here.",
+                "Tune 1090 MHz",
+                AMBER,
+            ) {
+                self.open_listen(1090.0);
+            }
+            if listen_card(
+                ui,
+                "Amateur 2 m",
+                "144-146 MHz",
+                "Hams, in the clear, on a vertical. This build only receives.",
+                "Tune 145.5 MHz",
+                VIOLET,
+            ) {
+                self.open_listen(145.5);
+            }
+            if listen_card(
+                ui,
+                "Text beacons",
+                "144.800 MHz",
+                "APRS in Europe: slow public text and positions, meant to be read. Tune shows the bursts. The button below copies a practice frame, not the air.",
+                "Tune 144.8 MHz",
+                EMERALD,
+            ) {
+                self.help_tab = 7;
+                self.open_listen(144.8);
+            }
+            if listen_card(
+                ui,
+                "Morse and teletype",
+                "CW and RTTY",
+                "The decoders copy a practice tape. Live letters need the stick's audio, which is not in the window yet.",
+                "Copy a tape",
+                AMBER,
+            ) {
+                self.help_tab = 7;
+                self.spawn_decode();
+            }
+            if listen_card(
+                ui,
+                "Medium wave",
+                "0.5-1.7 MHz",
+                "AM broadcast. An RTL-SDR Blog v4 hears this. A plain R820T2 stick does not. Night is louder.",
+                "Tune 0.909 MHz",
+                ACCENT,
+            ) {
+                self.open_listen(0.909);
+            }
+            if listen_card(
+                ui,
+                "Shortwave",
+                "3-30 MHz",
+                "Same v4 path as medium wave. The whip is still deaf here. A wire is the antenna.",
+                "Tune 5.975 MHz",
+                ACCENT,
+            ) {
+                self.open_listen(5.975);
+            }
+            if listen_card(
+                ui,
+                "Longwave",
+                "0.15-0.28 MHz",
+                "Below 0.5 MHz on the stick. A Ham It Up adds 125 MHz: BBC 198 kHz is tuned as 125.198, AM.",
+                "Tune 125.198",
+                SKY,
+            ) {
+                self.gnuradio_mode = "am".to_string();
+                self.gnuradio_mhz = 125.198;
+                self.open_listen(125.198);
+            }
+            if listen_card(
+                ui,
+                "Police chatter",
+                "Mostly gone",
+                "The movie version is analog FM. European police voice is encrypted TETRA. This app does not decode it.",
+                "Read why",
+                RED,
+            ) {
+                self.help_tab = 6;
+                self.page = Page::Help;
+            }
+            if listen_card(
+                ui,
+                "Terrestrial TV",
+                "About 470-694 MHz",
+                "Digital only. You may see a wide hump. This stick cannot turn it into a picture.",
+                "Look at 490 MHz",
+                SLATE,
+            ) {
+                self.help_tab = 6;
+                self.open_listen(490.0);
+            }
+        });
+        ui.separator();
+        ui.strong("Decoders (Practice Modem)");
+        ui.small("Practice tapes and custom text round-trip. Nothing on the air is copied until live stick audio is wired.");
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Copy Morse, RTTY, and APRS").clicked() {
+                self.spawn_decode();
+            }
+            egui::ComboBox::from_id_salt("decode_mode")
+                .selected_text(self.decode_mode.to_uppercase())
+                .show_ui(ui, |ui| {
+                    for mode in ["morse", "rtty", "aprs"] {
+                        ui.selectable_value(
+                            &mut self.decode_mode,
+                            mode.to_string(),
+                            mode.to_uppercase(),
+                        );
+                    }
+                });
+            ui.add(
+                egui::TextEdit::singleline(&mut self.decode_input)
+                    .desired_width(180.0)
+                    .hint_text("e.g. CQ DE OE1ABC"),
+            );
+            if ui.button("Encode & Decode").clicked() {
+                let mode = self.decode_mode.clone();
+                let text = self.decode_input.clone();
+                self.spawn_decode_text(mode, text);
+            }
+        });
+        if !self.decode_report.is_empty() {
+            ui.label(&self.decode_report);
+        }
+        ui.separator();
+        self.demo_banner(ui);
+        ui.separator();
+        ui.horizontal(|ui| {
+            ui.strong("Live status");
+            if ui.button("Refresh").clicked() {
+                self.spawn_boot();
+            }
+        });
+        ui.small("Refreshes on demand (legacy auto-refreshed every 5 seconds)");
+        let hw = self
+            .devices_json
+            .get("devices")
+            .and_then(Value::as_array)
+            .map(Vec::len)
+            .unwrap_or(0);
+        let mock = self
+            .devices_json
+            .get("mock_mode")
+            .and_then(Value::as_bool)
+            .unwrap_or(true);
+        ui.horizontal_wrapped(|ui| {
+            card_frame(ui, |ui| {
+                hero_kpi(
+                    ui,
+                    "RTL-SDR",
+                    if hw > 0 && !mock {
+                        "Detected"
+                    } else if mock {
+                        "Mock"
+                    } else {
+                        "Not found"
+                    },
+                    SKY,
+                );
+                ui.small(format!("{hw} device(s)"));
+            });
+            card_frame(ui, |ui| {
+                let online = self
+                    .health_json
+                    .get("gnuradio_sidecar")
+                    .and_then(|v| v.get("reachable"))
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false);
+                hero_kpi(
+                    ui,
+                    "GNU Radio",
+                    if online { "Online" } else { "Offline" },
+                    VIOLET,
+                );
+                ui.small("Demod sidecar :11223");
+            });
+            card_frame(ui, |ui| {
+                let mhz = self
+                    .status_json
+                    .get("device")
+                    .and_then(|v| v.get("center_freq"))
+                    .and_then(Value::as_f64)
+                    .map(|hz| hz / 1e6)
+                    .unwrap_or(227.0);
+                hero_kpi(ui, "Center Freq", &format!("{mhz:.1} MHz"), EMERALD);
+                ui.small("Retune on Spectrum page");
+            });
+            card_frame(ui, |ui| {
+                hero_kpi(ui, "MCP Bridge", "Online", ACCENT);
+                ui.small("44 tools, in-process");
+            });
+        });
+    }
+
+    pub(super) fn page_spectrum(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Spectrum");
+        ui.small("2048-pt power spectrum in dB, centered on the tuned frequency.");
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Refresh spectrum").clicked() {
+                self.spawn_spectrum();
+            }
+            let sweep_label = if self.live_sweep {
+                "Stop Live Sweep"
+            } else {
+                "Start Live Sweep"
+            };
+            if ui.button(sweep_label).clicked() {
+                self.live_sweep = !self.live_sweep;
+                if self.live_sweep {
+                    self.last_sweep = std::time::Instant::now();
+                    self.spawn_spectrum();
+                }
+            }
+            ui.small(format!("{} bins", self.spectrum_power.len()));
+            if let Some((peak_db, peak_hz)) =
+                spectrum_peak(&self.spectrum_freqs, &self.spectrum_power)
+            {
+                ui.small(format!("peak {peak_db:.1} dB @ {peak_hz:.0} Hz offset"));
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.small("Quick tune:");
+            for (label, mhz) in [
+                ("98.0 FM", 98.0),
+                ("125.0 Air", 125.0),
+                ("144.8 APRS", 144.8),
+                ("145.5 2m", 145.5),
+                ("1090 ADS-B", 1090.0),
+                ("7.074 FT8", 7.074),
+                ("14.074 FT8", 14.074),
+                ("5.975 SW", 5.975),
+            ] {
+                if ui.small_button(label).clicked() {
+                    self.tune_mhz = mhz;
+                    self.spawn_tune(mhz);
+                    self.spawn_spectrum();
+                }
+            }
+        });
+        spectrum_canvas(ui, &self.spectrum_freqs, &self.spectrum_power);
+        ui.separator();
+        ui.horizontal(|ui| {
+            ui.label("Center freq (MHz)");
+            let tune_lo = if self.front_rsp { 0.001 } else { 0.5 };
+            let tune_hi = if self.front_rsp { 2000.0 } else { 1766.0 };
+            let tune_speed = if self.tune_mhz < 30.0 { 0.001 } else { 0.5 };
+            ui.add(
+                egui::DragValue::new(&mut self.tune_mhz)
+                    .speed(tune_speed)
+                    .range(tune_lo..=tune_hi),
+            );
+            if ui.button("Tune").clicked() {
+                self.spawn_tune(self.tune_mhz);
+            }
+            if ui.button("Use RSP1B").clicked() {
+                self.spawn_front("rsp1b");
+            }
+            if ui.button("Use RTL stick").clicked() {
+                self.spawn_front("rtl");
+            }
+            ui.small(if self.front_rsp {
+                "RSP1B: 0.001-2000 MHz, 16-bit, helper on port 1235"
+            } else {
+                "RTL stick: 0.5-1766 MHz"
+            });
+        });
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut self.gain_auto, "Gain auto");
+            if !self.gain_auto {
+                ui.add(
+                    egui::DragValue::new(&mut self.gain_db)
+                        .speed(0.5)
+                        .range(0.0..=49.6),
+                );
+            }
+            if ui.button("Set gain").clicked() {
+                let gain = if self.gain_auto {
+                    "auto".to_string()
+                } else {
+                    format!("{}", self.gain_db)
+                };
+                self.spawn_gain(gain);
+            }
+        });
+        ui.separator();
+        ui.strong("Frequency scan");
+        ui.horizontal(|ui| {
+            ui.label("Start");
+            ui.add(egui::DragValue::new(&mut self.scan_start).speed(1.0));
+            ui.label("End");
+            ui.add(egui::DragValue::new(&mut self.scan_end).speed(1.0));
+            ui.label("Step");
+            ui.add(egui::DragValue::new(&mut self.scan_step).speed(0.1));
+            if ui.button("Scan").clicked() {
+                self.spawn_scan(self.scan_start, self.scan_end, self.scan_step);
+            }
+        });
+        ui.small("Max 100 steps; 0.1 s dwell per step; Demo IQ when unconfigured.");
+        if let Some(results) = self
+            .scan_json
+            .get("scan_results")
+            .and_then(Value::as_array)
+            .cloned()
+        {
+            ui.small(format!("{} step(s)", results.len()));
+            for row in results.iter().take(12) {
+                ui.monospace(format!(
+                    "{:.2} MHz  {:.1} dB",
+                    row.get("frequency_mhz")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(0.0),
+                    row.get("peak_db").and_then(Value::as_f64).unwrap_or(0.0)
+                ));
+            }
+        }
+    }
+
+    pub(super) fn page_waterfall(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Waterfall");
+        ui.small("Scrolling signal history, newest at the bottom (60 rows kept).");
+        ui.horizontal(|ui| {
+            if ui.button("Refresh (adds a row)").clicked() {
+                self.spawn_spectrum();
+            }
+            let sweep_label = if self.live_sweep {
+                "Stop Live Sweep"
+            } else {
+                "Start Live Sweep"
+            };
+            if ui.button(sweep_label).clicked() {
+                self.live_sweep = !self.live_sweep;
+                if self.live_sweep {
+                    self.last_sweep = std::time::Instant::now();
+                    self.spawn_spectrum();
+                }
+            }
+            if ui.button("Clear").clicked() {
+                self.waterfall_rows.clear();
+            }
+            ui.small(format!("{} rows", self.waterfall_rows.len()));
+        });
+        waterfall_view(ui, &self.waterfall_rows);
+    }
+}
+
+pub(super) fn spectrum_peak(freqs: &[f64], power: &[f64]) -> Option<(f64, f64)> {
+    if freqs.len() != power.len() || power.is_empty() {
+        return None;
+    }
+    let mut best = 0usize;
+    for (i, p) in power.iter().enumerate() {
+        if *p > power[best] {
+            best = i;
+        }
+    }
+    Some((power[best], freqs[best]))
+}
+
+/// Spectrum polyline + dB grid + area fill + peak marker + hover crosshair.
+pub(super) fn spectrum_canvas(ui: &mut egui::Ui, freqs: &[f64], power: &[f64]) {
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width().max(200.0), 220.0),
+        egui::Sense::hover(),
+    );
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 6.0, egui::Color32::from_rgb(4, 10, 24));
+    painter.rect_stroke(
+        rect,
+        6.0,
+        egui::Stroke::new(1.0, egui::Color32::from_rgb(30, 58, 95)),
+        egui::StrokeKind::Inside,
+    );
+    let min_db = -120.0;
+    let max_db = 0.0;
+    let grid_stroke = egui::Stroke::new(
+        1.0,
+        egui::Color32::from_rgba_unmultiplied(148, 163, 184, 30),
+    );
+    for db_tick in [-20.0f32, -40.0, -60.0, -80.0, -100.0] {
+        let v = 1.0 - (db_tick - min_db as f32) / (max_db as f32 - min_db as f32);
+        let y = rect.top() + v * rect.height();
+        painter.line_segment(
+            [egui::pos2(rect.left(), y), egui::pos2(rect.right(), y)],
+            grid_stroke,
+        );
+        painter.text(
+            egui::pos2(rect.left() + 6.0, y - 2.0),
+            egui::Align2::LEFT_BOTTOM,
+            format!("{db_tick:.0} dB"),
+            egui::FontId::monospace(10.0),
+            SLATE,
+        );
+    }
+    let center_x = rect.center().x;
+    painter.line_segment(
+        [
+            egui::pos2(center_x, rect.top()),
+            egui::pos2(center_x, rect.bottom()),
+        ],
+        grid_stroke,
+    );
+
+    if freqs.len() != power.len() || power.len() < 2 {
+        painter.text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            "No spectrum yet - Refresh spectrum",
+            egui::FontId::monospace(13.0),
+            SLATE,
+        );
+        return;
+    }
+    let n = power.len();
+    let to_pos = |i: usize| {
+        let t = i as f32 / (n - 1) as f32;
+        let db = power[i].clamp(min_db, max_db) as f32;
+        let v = 1.0 - (db - min_db as f32) / (max_db as f32 - min_db as f32);
+        egui::pos2(
+            rect.left() + t * rect.width(),
+            rect.top() + v * rect.height(),
+        )
+    };
+    let fill_color = egui::Color32::from_rgba_unmultiplied(56, 189, 248, 28);
+    let mut prev = to_pos(0);
+    for i in 1..n {
+        let next = to_pos(i);
+        if i % 4 == 0 {
+            let strip = egui::Rect::from_min_max(
+                egui::pos2(prev.x, prev.y.min(next.y)),
+                egui::pos2(next.x + 1.0, rect.bottom()),
+            );
+            painter.rect_filled(strip, 0.0, fill_color);
+        }
+        painter.line_segment([prev, next], egui::Stroke::new(1.4, SKY));
+        prev = next;
+    }
+    if let Some((peak_db, peak_hz)) = spectrum_peak(freqs, power) {
+        let t = if freqs.len() > 1 {
+            let f0 = freqs[0];
+            let f1 = freqs[freqs.len() - 1];
+            ((peak_hz - f0) / (f1 - f0).max(1.0)).clamp(0.0, 1.0) as f32
+        } else {
+            0.5
+        };
+        let v = 1.0 - ((peak_db.clamp(min_db, max_db) as f32 - min_db as f32) / 120.0);
+        let pos = egui::pos2(
+            rect.left() + t * rect.width(),
+            rect.top() + v * rect.height(),
+        );
+        painter.circle_filled(pos, 4.0, AMBER);
+        painter.text(
+            pos + egui::vec2(8.0, -8.0),
+            egui::Align2::LEFT_BOTTOM,
+            format!("{peak_db:.1} dB"),
+            egui::FontId::monospace(12.0),
+            AMBER,
+        );
+    }
+    if let Some(hover) = response.hover_pos() {
+        if rect.contains(hover) {
+            let t = ((hover.x - rect.left()) / rect.width()).clamp(0.0, 1.0);
+            let idx = ((t * (n - 1) as f32).round() as usize).min(n - 1);
+            let hz = freqs[idx];
+            let db = power[idx];
+            let cross = egui::Stroke::new(
+                1.0,
+                egui::Color32::from_rgba_unmultiplied(245, 158, 11, 120),
+            );
+            painter.line_segment(
+                [
+                    egui::pos2(hover.x, rect.top()),
+                    egui::pos2(hover.x, rect.bottom()),
+                ],
+                cross,
+            );
+            painter.text(
+                egui::pos2(rect.right() - 8.0, rect.top() + 8.0),
+                egui::Align2::RIGHT_TOP,
+                format!("{:+.1} kHz  {db:.1} dB", hz / 1e3),
+                egui::FontId::monospace(11.0),
+                AMBER,
+            );
+        }
+    }
+}
+
+/// Heat color ramp for waterfall cells (deep blue to cyan to amber).
+pub(super) fn heat_color(t: f32) -> egui::Color32 {
+    let t = t.clamp(0.0, 1.0);
+    if t < 0.5 {
+        let k = t * 2.0;
+        egui::Color32::from_rgb(0, (80.0 + 130.0 * k) as u8, (120.0 + 120.0 * k) as u8)
+    } else {
+        let k = (t - 0.5) * 2.0;
+        egui::Color32::from_rgb(
+            (40.0 + 215.0 * k) as u8,
+            (210.0 + 20.0 * k) as u8,
+            (240.0 - 160.0 * k) as u8,
+        )
+    }
+}
+
+/// Waterfall as painted rects (no texture crate needed): newest row at the
+/// bottom, 64 columns, up to 60 rows.
+pub(super) fn waterfall_view(ui: &mut egui::Ui, rows: &VecDeque<Vec<f32>>) {
+    const COLS: usize = 64;
+    let (rect, _) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width().max(200.0), 260.0),
+        egui::Sense::hover(),
+    );
+    let painter = ui.painter_at(rect);
+    painter.rect_filled(rect, 6.0, egui::Color32::BLACK);
+    painter.rect_stroke(
+        rect,
+        6.0,
+        egui::Stroke::new(1.0, egui::Color32::from_rgb(38, 70, 96)),
+        egui::StrokeKind::Inside,
+    );
+    if rows.is_empty() {
+        painter.text(
+            rect.center(),
+            egui::Align2::CENTER_CENTER,
+            "No rows yet - Refresh",
+            egui::FontId::monospace(13.0),
+            SLATE,
+        );
+        return;
+    }
+    let kept: Vec<&Vec<f32>> = rows.iter().rev().take(60).collect();
+    let row_h = rect.height() / 60.0;
+    let col_w = rect.width() / COLS as f32;
+    for (r, row) in kept.iter().enumerate() {
+        if row.is_empty() {
+            continue;
+        }
+        for c in 0..COLS {
+            let idx = c * row.len() / COLS;
+            let t = row.get(idx).copied().unwrap_or(0.0);
+            let cell = egui::Rect::from_min_size(
+                egui::pos2(
+                    rect.left() + c as f32 * col_w,
+                    rect.bottom() - (r + 1) as f32 * row_h,
+                ),
+                egui::vec2(col_w + 0.5, row_h + 0.5),
+            );
+            painter.rect_filled(cell, 0.0, heat_color(t));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Small JSON field readers (char-boundary safe, no indexing)
+// ---------------------------------------------------------------------------
+
+pub(super) async fn ensure_rsp_helper() -> Result<(), String> {
+    if rsp_port_open() {
+        return Ok(());
+    }
+    let exe = std::env::current_exe().map_err(|e| format!("cannot find this program: {e}"))?;
+    let dir = exe
+        .parent()
+        .ok_or_else(|| "this program has no folder".to_string())?;
+    let helper = dir.join("sdrcraft-rsp.exe");
+    if !helper.exists() {
+        return Err(
+            "sdrcraft-rsp.exe is not next to SDRCraft. Build the workspace so the RSP1B helper is produced."
+                .to_string(),
+        );
+    }
+    let mut cmd = std::process::Command::new(&helper);
+    cmd.stderr(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("could not start the RSP1B helper: {e}"))?;
+    for _ in 0..40 {
+        if rsp_port_open() {
+            return Ok(());
+        }
+        if let Some(status) = child
+            .try_wait()
+            .map_err(|e| format!("RSP1B helper wait failed: {e}"))?
+        {
+            let mut err = String::new();
+            if let Some(mut stderr) = child.stderr.take() {
+                use std::io::Read;
+                let _ = stderr.read_to_string(&mut err);
+            }
+            let detail = err.trim();
+            if detail.is_empty() {
+                return Err(format!("RSP1B helper exited ({status})"));
+            }
+            return Err(detail.to_string());
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    Err("RSP1B helper did not open port 1235. Install SDRconnect so sdrplay_api.dll and its service are present.".to_string())
+}
+
+pub(super) fn rsp_port_open() -> bool {
+    let addr = format!("127.0.0.1:{}", sdrcraft_core::rsp_tcp::DEFAULT_PORT);
+    std::net::TcpStream::connect_timeout(
+        &addr
+            .parse()
+            .unwrap_or(std::net::SocketAddr::from(([127, 0, 0, 1], 1235))),
+        std::time::Duration::from_millis(200),
+    )
+    .is_ok()
+}
