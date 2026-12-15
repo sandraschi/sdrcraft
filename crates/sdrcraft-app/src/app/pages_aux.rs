@@ -98,6 +98,7 @@ impl SdrApp {
     pub(super) fn page_chat(&mut self, ui: &mut egui::Ui) {
         ui.heading(self.tr("ui.page.ai_command"));
         if self.llm_model.trim().is_empty() {
+            // Explicit no model selected guard (craft-floor + SETTINGS_LLM rule 6).
             ui.colored_label(RED, self.tr("ui.chat.no_model"));
         }
         ui.small(format!(

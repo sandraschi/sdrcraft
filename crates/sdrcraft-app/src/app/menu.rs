@@ -161,7 +161,7 @@ impl SdrApp {
                 }
             });
 
-            ui.menu_button("Tuner", |ui| {
+            ui.menu_button("Insert", |ui| {
                 if ui.button(self.tr("ui.tuner.scan_devices")).clicked() {
                     self.spawn_devices();
                     ui.close();
@@ -189,7 +189,7 @@ impl SdrApp {
                 }
             });
 
-            ui.menu_button("Demod", |ui| {
+            ui.menu_button("Modify", |ui| {
                 let audio_text = if self.audio_running {
                     "Stop Audio Relay"
                 } else {
