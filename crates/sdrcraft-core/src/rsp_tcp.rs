@@ -17,6 +17,10 @@ pub const SAMPLE_RATE_HZ: u32 = 2_000_000;
 
 pub const CMD_FREQ: u8 = 1;
 pub const CMD_GR: u8 = 3;
+pub const CMD_BW: u8 = 4;
+pub const CMD_RF_NOTCH: u8 = 5;
+pub const CMD_DAB_NOTCH: u8 = 6;
+pub const CMD_BIAS_T: u8 = 7;
 pub const CMD_AGC: u8 = 8;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -234,6 +238,38 @@ pub fn update_controls(
         guard.bandwidth_khz = bw;
     }
     Ok(*guard)
+}
+
+/// Encode the current RSP1B front-end controls as 8-byte `rsp_tcp` command frames.
+pub fn encode_controls_cmds(c: RspControls) -> Vec<u8> {
+    let mut out = Vec::with_capacity(32);
+    out.extend_from_slice(&encode_cmd(CMD_BW, c.bandwidth_khz));
+    out.extend_from_slice(&encode_cmd(CMD_RF_NOTCH, u32::from(c.rf_notch)));
+    out.extend_from_slice(&encode_cmd(CMD_DAB_NOTCH, u32::from(c.dab_notch)));
+    out.extend_from_slice(&encode_cmd(CMD_BIAS_T, u32::from(c.bias_t)));
+    out
+}
+
+/// Push current RSP1B front-end controls to a running `sdrcraft-rsp` helper on `host:port`.
+/// Returns `Ok(true)` if delivered, `Ok(false)` if no helper is listening (controls remain saved).
+pub async fn push_controls_if_running(host: &str, port: u16, c: RspControls) -> bool {
+    let Ok(Ok(mut stream)) =
+        with_timeout_secs("rsp_tcp controls", 2, TcpStream::connect((host, port))).await
+    else {
+        return false;
+    };
+    let mut hdr = [0u8; HEADER_LEN];
+    if with_timeout_secs("rsp_tcp hdr", 2, stream.read_exact(&mut hdr))
+        .await
+        .is_err()
+    {
+        return false;
+    }
+    let cmds = encode_controls_cmds(c);
+    matches!(
+        with_timeout_secs("rsp_tcp write controls", 2, stream.write_all(&cmds)).await,
+        Ok(Ok(()))
+    )
 }
 
 #[cfg(test)]

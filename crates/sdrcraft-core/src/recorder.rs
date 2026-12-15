@@ -146,6 +146,48 @@ pub fn read_sigmf_capture(meta_path: &Path) -> Result<(Value, Vec<(f64, f64)>), 
     Ok((meta, iq))
 }
 
+/// List recorded `.sigmf-meta` and `.wav` files in `dir`, newest first.
+pub fn list_recordings(dir: &Path) -> Vec<Value> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut items: Vec<(std::time::SystemTime, Value)> = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        let kind = if name.ends_with(".sigmf-meta") {
+            "sigmf"
+        } else if name.ends_with(".wav") {
+            "wav"
+        } else {
+            continue;
+        };
+        let meta = entry.metadata().ok();
+        let bytes = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        let modified = meta
+            .and_then(|m| m.modified().ok())
+            .unwrap_or(std::time::UNIX_EPOCH);
+        items.push((
+            modified,
+            json!({
+                "name": name,
+                "kind": kind,
+                "path": path.display().to_string(),
+                "bytes": bytes,
+            }),
+        ));
+    }
+    items.sort_by_key(|a| std::cmp::Reverse(a.0));
+    items.into_iter().map(|(_, v)| v).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

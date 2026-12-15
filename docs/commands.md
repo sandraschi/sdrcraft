@@ -267,6 +267,12 @@ Query or update SDRplay RSP1B front-end controls (rf_notch, dab_notch, bias_t, b
 
 Parameters: `bandwidth_khz`, `bias_t`, `dab_notch`, `rf_notch`
 
+## `sdr.list_recordings`
+
+List saved WAV and SigMF recordings in the app recordings folder.
+
+No parameters.
+
 ## `sdr_device`
 
 LEGACY alias: device ops via operation=list|initialize|status|health|set_frequency|set_gain|tune_preset|scan|mock_mode.

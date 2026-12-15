@@ -16,11 +16,17 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use libloading::Library;
-use sdrcraft_core::rsp_tcp::{self, CMD_AGC, CMD_FREQ, CMD_GR};
+use sdrcraft_core::rsp_tcp::{
+    self, CMD_AGC, CMD_BIAS_T, CMD_BW, CMD_DAB_NOTCH, CMD_FREQ, CMD_GR, CMD_RF_NOTCH,
+};
 
 const HW_RSP1B: u8 = 6;
+const UPDATE_RSP1A_BIAS_T: u32 = 0x0000_0010;
+const UPDATE_RSP1A_RF_NOTCH: u32 = 0x0000_0020;
+const UPDATE_RSP1A_DAB_NOTCH: u32 = 0x0000_0040;
 const UPDATE_TUNER_GR: u32 = 0x0000_8000;
 const UPDATE_TUNER_FRF: u32 = 0x0002_0000;
+const UPDATE_TUNER_BWTYPE: u32 = 0x0004_0000;
 const UPDATE_CTRL_AGC: u32 = 0x0100_0000;
 const UPDATE_OVERLOAD_ACK: u32 = 0x0400_0000;
 const TUNER_A: i32 = 1;
@@ -428,7 +434,7 @@ fn apply_cmd(
     cmd: &[u8; 8],
     api: &Api,
     handle: *mut c_void,
-    _dev_params: *mut DevParamsT,
+    dev_params: *mut DevParamsT,
     channel: *mut RxChannelParamsT,
 ) {
     let param = u32::from_le_bytes([cmd[4], cmd[5], cmd[6], cmd[7]]);
@@ -441,6 +447,34 @@ fn apply_cmd(
             let gr = (param as i32).clamp(20, 59);
             unsafe { (*channel).tuner.gain.g_rdb = gr };
             UPDATE_TUNER_GR
+        }
+        CMD_BW => {
+            if sdrcraft_core::rsp_tcp::RSP_BANDWIDTHS_KHZ.contains(&param) {
+                unsafe { (*channel).tuner.bw_type = param as i32 };
+                UPDATE_TUNER_BWTYPE
+            } else {
+                return;
+            }
+        }
+        CMD_RF_NOTCH => {
+            if !dev_params.is_null() {
+                unsafe { (*dev_params).rsp1a_params.rf_notch_enable = u8::from(param != 0) };
+                UPDATE_RSP1A_RF_NOTCH
+            } else {
+                return;
+            }
+        }
+        CMD_DAB_NOTCH => {
+            if !dev_params.is_null() {
+                unsafe { (*dev_params).rsp1a_params.rf_dab_notch_enable = u8::from(param != 0) };
+                UPDATE_RSP1A_DAB_NOTCH
+            } else {
+                return;
+            }
+        }
+        CMD_BIAS_T => {
+            unsafe { (*channel).rsp1a_tuner.bias_t_enable = u8::from(param != 0) };
+            UPDATE_RSP1A_BIAS_T
         }
         CMD_AGC => {
             unsafe { (*channel).ctrl.agc.enable = param as i32 };
