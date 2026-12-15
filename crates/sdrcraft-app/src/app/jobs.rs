@@ -149,6 +149,10 @@ impl SdrApp {
                     self.show_raw(&value);
                     self.note("recordings refreshed");
                 }
+                Job::Bookmarks(list) => {
+                    self.bookmarks = list;
+                    self.note(format!("{} bookmark(s)", self.bookmarks.len()));
+                }
                 Job::Audio(value) => {
                     self.audio_running = value
                         .get("running")
@@ -331,6 +335,30 @@ impl SdrApp {
                 .map(|a| a.iter().filter_map(Value::as_f64).collect())
                 .unwrap_or_default();
             Job::Spectrum { freqs, power }
+        });
+    }
+
+    pub(super) fn spawn_bookmark_add(&mut self, name: String, freq_mhz: f64, mode: String) {
+        self.spawn(move || async move {
+            let _ = dispatch(Command::BookmarkAdd {
+                name,
+                freq_mhz,
+                mode,
+                notes: None,
+            })
+            .await;
+            Job::Bookmarks(sdrcraft_core::bookmarks::load_bookmarks(
+                &sdrcraft_core::bookmarks::default_bookmarks_path(),
+            ))
+        });
+    }
+
+    pub(super) fn spawn_bookmark_delete(&mut self, id: String) {
+        self.spawn(move || async move {
+            let _ = dispatch(Command::BookmarkDelete { id }).await;
+            Job::Bookmarks(sdrcraft_core::bookmarks::load_bookmarks(
+                &sdrcraft_core::bookmarks::default_bookmarks_path(),
+            ))
         });
     }
 

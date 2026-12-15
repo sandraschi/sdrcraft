@@ -198,3 +198,10 @@
 @id	sdr.list_recordings	Gespeicherte WAV- und SigMF-Aufnahmen auflisten
 @id	ui.recordings.refresh	Aufnahmen laden
 @id	ui.recordings.load_sigmf	Im Panadapter laden
+
+# Bookmarks and audio VU/mute.
+@id	sdr.bookmarks_list	Gespeicherte Frequenz-Lesezeichen auflisten
+@id	sdr.bookmark_add	Frequenz-Lesezeichen speichern
+@id	sdr.bookmark_delete	Frequenz-Lesezeichen löschen
+@id	ui.bookmark.save	+ Lesezeichen
+@id	ui.audio.mute	Stumm

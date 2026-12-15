@@ -348,6 +348,68 @@ pub(super) fn draw_s_meter(ui: &mut egui::Ui, peak_db: f64, noise_floor_db: f64)
         });
 }
 
+/// Live Audio VU Meter bar (RMS + peak hold indicator) alongside the S-Meter.
+pub(super) fn draw_vu_meter(ui: &mut egui::Ui, rms: f32, peak: f32, muted: bool) {
+    let rms_c = if muted { 0.0 } else { rms.clamp(0.0, 1.0) };
+    let peak_c = if muted { 0.0 } else { peak.clamp(0.0, 1.0) };
+    let db = if rms_c <= 1e-4 {
+        -60.0
+    } else {
+        (20.0 * rms_c.log10()).clamp(-60.0, 0.0)
+    };
+
+    egui::Frame::NONE
+        .fill(egui::Color32::from_rgb(7, 11, 20))
+        .corner_radius(egui::CornerRadius::same(8))
+        .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(30, 41, 59)))
+        .inner_margin(egui::Margin::symmetric(10, 6))
+        .show(ui, |ui| {
+            ui.vertical(|ui| {
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(if muted { "MUTED" } else { "AF VU" })
+                            .monospace()
+                            .strong()
+                            .size(12.0)
+                            .color(if muted { RED } else { SKY }),
+                    );
+                    ui.label(
+                        egui::RichText::new(format!("{db:+.0} dB"))
+                            .monospace()
+                            .size(11.0)
+                            .color(SLATE),
+                    );
+                });
+                let desired = egui::vec2(120.0, 10.0);
+                let (rect, _) = ui.allocate_exact_size(desired, egui::Sense::hover());
+                let p = ui.painter_at(rect);
+                p.rect_filled(rect, 3.0, egui::Color32::from_rgb(15, 23, 42));
+                let fill_w = rect.width() * rms_c;
+                if fill_w > 1.0 {
+                    let color = if rms_c > 0.85 {
+                        RED
+                    } else if rms_c > 0.65 {
+                        AMBER
+                    } else {
+                        EMERALD
+                    };
+                    let r = egui::Rect::from_min_size(
+                        egui::pos2(rect.left(), rect.top() + 1.0),
+                        egui::vec2(fill_w, rect.height() - 2.0),
+                    );
+                    p.rect_filled(r, 2.0, color);
+                }
+                if peak_c > 0.02 {
+                    let px = rect.left() + rect.width() * peak_c;
+                    p.line_segment(
+                        [egui::pos2(px, rect.top()), egui::pos2(px, rect.bottom())],
+                        egui::Stroke::new(1.5, egui::Color32::WHITE),
+                    );
+                }
+            });
+        });
+}
+
 /// Upload/refresh the GPU-backed waterfall texture from the ring buffer.
 pub(super) fn sync_waterfall_texture(
     ctx: &egui::Context,
@@ -399,6 +461,7 @@ pub(super) fn draw_panadapter(
     wf_max_db: f32,
     wf_texture: Option<&egui::TextureHandle>,
     wf_rows_len: usize,
+    bookmarks: &[sdrcraft_core::bookmarks::Bookmark],
 ) -> Option<f64> {
     let mut retune: Option<f64> = None;
     let width = ui.available_width().max(320.0);
@@ -536,6 +599,27 @@ pub(super) fn draw_panadapter(
         ],
         egui::Stroke::new(1.2, RED),
     );
+
+    // User bookmark flags on the frequency axis
+    for bm in bookmarks {
+        if bm.freq_mhz >= start_mhz && bm.freq_mhz <= end_mhz {
+            let bx = x_of_mhz(bm.freq_mhz);
+            p.line_segment(
+                [egui::pos2(bx, plot.top()), egui::pos2(bx, plot.bottom())],
+                egui::Stroke::new(
+                    0.9,
+                    egui::Color32::from_rgba_unmultiplied(251, 191, 36, 140),
+                ),
+            );
+            p.text(
+                egui::pos2(bx + 3.0, plot.top() + 10.0),
+                egui::Align2::LEFT_CENTER,
+                &bm.name,
+                egui::FontId::proportional(9.5),
+                AMBER,
+            );
+        }
+    }
 
     // Spectrum trace + peak hold + noise floor
     if power.len() >= 2 {

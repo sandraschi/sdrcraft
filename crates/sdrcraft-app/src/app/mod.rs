@@ -26,6 +26,7 @@ mod jobs;
 mod menu;
 mod pages_aux;
 mod pages_library;
+mod pages_listen;
 mod pages_rf;
 mod panadapter;
 mod theme;
@@ -110,6 +111,7 @@ enum Job {
     Bridge(Value),
     Scan(Value),
     Recordings(Value),
+    Bookmarks(Vec<sdrcraft_core::bookmarks::Bookmark>),
     Audio(Value),
     VaultStatus { line: String, key_present: bool },
 }
@@ -175,6 +177,10 @@ pub struct SdrApp {
     scan_step: f64,
     scan_json: Value,
     recordings_json: Value,
+    bookmarks: Vec<sdrcraft_core::bookmarks::Bookmark>,
+    bookmark_name_input: String,
+    audio_volume: f32,
+    audio_muted: bool,
     gnuradio_mode: String,
     gnuradio_mhz: f64,
     gnuradio_json: Value,
@@ -293,6 +299,12 @@ impl SdrApp {
             scan_step: 1.0,
             scan_json: Value::Null,
             recordings_json: Value::Null,
+            bookmarks: sdrcraft_core::bookmarks::load_bookmarks(
+                &sdrcraft_core::bookmarks::default_bookmarks_path(),
+            ),
+            bookmark_name_input: String::new(),
+            audio_volume: 1.0,
+            audio_muted: false,
             gnuradio_mode: "fm".to_string(),
             gnuradio_mhz: 101.5,
             gnuradio_json: Value::Null,
@@ -434,6 +446,12 @@ impl SdrApp {
             scan_step: 1.0,
             scan_json: Value::Null,
             recordings_json: Value::Null,
+            bookmarks: sdrcraft_core::bookmarks::load_bookmarks(
+                &sdrcraft_core::bookmarks::default_bookmarks_path(),
+            ),
+            bookmark_name_input: String::new(),
+            audio_volume: 1.0,
+            audio_muted: false,
             gnuradio_mode: "fm".to_string(),
             gnuradio_mhz: 101.5,
             gnuradio_json: Value::Null,
@@ -693,6 +711,7 @@ mod parity_tests {
             ("jobs.rs", include_str!("jobs.rs")),
             ("menu.rs", include_str!("menu.rs")),
             ("pages_rf.rs", include_str!("pages_rf.rs")),
+            ("pages_listen.rs", include_str!("pages_listen.rs")),
             ("panadapter.rs", include_str!("panadapter.rs")),
             ("pages_library.rs", include_str!("pages_library.rs")),
             ("pages_aux.rs", include_str!("pages_aux.rs")),

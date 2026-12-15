@@ -196,3 +196,10 @@
 @id	sdr.list_recordings	[RTL: List saved WAV and SigMF recordings]
 @id	ui.recordings.refresh	[RTL: List Recordings]
 @id	ui.recordings.load_sigmf	[RTL: Load in Panadapter]
+
+# Bookmarks and audio VU/mute.
+@id	sdr.bookmarks_list	[RTL: List saved user frequency bookmarks]
+@id	sdr.bookmark_add	[RTL: Save a user frequency bookmark]
+@id	sdr.bookmark_delete	[RTL: Delete a user frequency bookmark]
+@id	ui.bookmark.save	[RTL: + Bookmark]
+@id	ui.audio.mute	[RTL: Mute]
