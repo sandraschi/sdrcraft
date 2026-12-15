@@ -22,24 +22,47 @@ use std::sync::{Arc, Mutex, OnceLock};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AudioMode {
     Fm,
+    Nfm,
     Am,
+    Usb,
+    Lsb,
+    Cw,
 }
 
 impl AudioMode {
     pub fn parse(raw: &str) -> Result<Self, DeviceError> {
         match raw.trim().to_ascii_lowercase().as_str() {
-            "fm" | "wfm" | "nfm" => Ok(Self::Fm),
+            "fm" | "wfm" => Ok(Self::Fm),
+            "nfm" => Ok(Self::Nfm),
             "am" => Ok(Self::Am),
+            "usb" => Ok(Self::Usb),
+            "lsb" => Ok(Self::Lsb),
+            "cw" => Ok(Self::Cw),
             other => Err(DeviceError::InvalidInput(format!(
-                "Unsupported audio mode '{other}'. Supported: fm, am"
+                "Unsupported audio mode '{other}'. Supported: wfm, nfm, am, usb, lsb, cw"
             ))),
         }
     }
 
     pub fn as_str(&self) -> &'static str {
         match self {
-            Self::Fm => "fm",
+            Self::Fm => "wfm",
+            Self::Nfm => "nfm",
             Self::Am => "am",
+            Self::Usb => "usb",
+            Self::Lsb => "lsb",
+            Self::Cw => "cw",
+        }
+    }
+
+    pub fn to_demod(self) -> crate::dsp::DemodMode {
+        match self {
+            Self::Fm => crate::dsp::DemodMode::Wfm,
+            Self::Nfm => crate::dsp::DemodMode::Nfm,
+            Self::Am => crate::dsp::DemodMode::Am,
+            Self::Usb => crate::dsp::DemodMode::Usb,
+            Self::Lsb => crate::dsp::DemodMode::Lsb,
+            Self::Cw => crate::dsp::DemodMode::Cw,
         }
     }
 }
@@ -84,13 +107,12 @@ pub fn decimate_mono(audio: &[f32], factor: usize) -> Vec<f32> {
         .collect()
 }
 
-/// Demodulate and decimate one IQ block into mono `f32` audio samples.
+/// Demodulate and decimate one IQ block into mono `f32` audio samples using the active DSP config.
 pub fn demod_iq_block(samples: &[(f64, f64)], mode: AudioMode, decimation: usize) -> Vec<f32> {
-    let raw = match mode {
-        AudioMode::Fm => demod_fm(samples),
-        AudioMode::Am => demod_am(samples),
-    };
-    decimate_mono(&raw, decimation)
+    let mut cfg = crate::dsp::current_config();
+    cfg.mode = mode.to_demod();
+    let iq_rate = (48_000.0 * decimation.max(1) as f64).max(48_000.0);
+    crate::dsp::process_iq_block(samples, iq_rate, decimation, cfg)
 }
 
 enum AudioCtrl {
@@ -275,6 +297,7 @@ pub fn start(mode_str: &str) -> Result<Value, DeviceError> {
                         Ok(()) => {
                             let iq = crate::rsp_tcp::decode_i16_iq(&raw);
                             let pcm = demod_iq_block(&iq, rsp_mode, rsp_decimation);
+                            crate::dsp::push_live_pcm(sample_rate, &pcm);
                             if pcm_tx.try_send(pcm).is_err() {}
                         }
                         Err(e)
@@ -301,6 +324,7 @@ pub fn start(mode_str: &str) -> Result<Value, DeviceError> {
                         Ok(()) => {
                             let iq = rtl_tcp::decode_u8_iq(&raw);
                             let pcm = demod_iq_block(&iq, mode, decimation);
+                            crate::dsp::push_live_pcm(sample_rate, &pcm);
                             if pcm_tx.try_send(pcm).is_err() {
                                 // Drop frame on backpressure rather than stalling TCP read.
                             }

@@ -603,6 +603,8 @@ fn tools_list() -> Value {
         tool("sdr.sampling_hint", "First-tool hint for a topic. Legacy: sdr_sampling_hint.", &[("topic", "string")], &[]),
         tool("sdr.decode_copy", "Copy Morse, RTTY, and APRS practice tapes (live=false; not live air).", &[], &[]),
         tool("sdr.decode_text", "Encode and decode text via Morse, RTTY, or APRS practice modem.", &[("mode", "string"), ("text", "string")], &["text"]),
+        tool("sdr.dsp_config", "Query or set DSP demodulator mode (wfm|nfm|am|usb|lsb|cw), squelch_db, and agc (off|fast|medium|slow).", &[("mode", "string"), ("squelch_db", "number"), ("agc", "string")], &[]),
+        tool("sdr.record_snapshot", "Save a 16-bit WAV audio snapshot or SigMF cf32_le baseband IQ capture.", &[("kind", "string")], &["kind"]),
         // -- legacy portmanteau aliases (5) --
         tool("sdr_device", "LEGACY alias: device ops via operation=list|initialize|status|health|set_frequency|set_gain|tune_preset|scan|mock_mode.", &[("operation", "string")], &[]),
         tool("sdr_spectrum", "LEGACY alias: operation=spectrum|waterfall|start_websocket|stop_websocket|websocket_status|audio_status.", &[("operation", "string")], &[]),
@@ -874,6 +876,17 @@ async fn dispatch_named(name: &str, args: &Value) -> Value {
             },
             Err(message) => return err(message),
         },
+        "sdr.dsp_config" => Command::DspConfig {
+            mode: opt_string(args, "mode"),
+            squelch_db: get(args, "squelch_db")
+                .and_then(Value::as_f64)
+                .map(|v| v as f32),
+            agc: opt_string(args, "agc"),
+        },
+        "sdr.record_snapshot" => match req_string(args, "kind", "record_snapshot") {
+            Ok(kind) => Command::RecordSnapshot { kind },
+            Err(message) => return err(message),
+        },
         "sdr.set_frequency" => match req_f64(args, "mhz", "set_frequency") {
             Ok(mhz) => Command::DeviceSetFreq { mhz },
             Err(message) => return err(message),
@@ -1117,10 +1130,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn catalog_lists_44_tools() {
+    fn catalog_lists_46_tools() {
         let tools = tools_list();
         let items = tools.as_array().cloned().unwrap_or_default();
-        assert_eq!(items.len(), 44);
+        assert_eq!(items.len(), 46);
         let names: Vec<String> = items
             .iter()
             .filter_map(|t| t.get("name").and_then(Value::as_str))

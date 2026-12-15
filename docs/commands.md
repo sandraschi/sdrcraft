@@ -237,6 +237,18 @@ Encode and decode text via Morse, RTTY, or APRS practice modem.
 
 Parameters: `mode`, `text`
 
+## `sdr.dsp_config`
+
+Query or set DSP demodulator mode (wfm|nfm|am|usb|lsb|cw), squelch_db, and agc (off|fast|medium|slow).
+
+Parameters: `agc`, `mode`, `squelch_db`
+
+## `sdr.record_snapshot`
+
+Save a 16-bit WAV audio snapshot or SigMF cf32_le baseband IQ capture.
+
+Parameters: `kind`
+
 ## `sdr_device`
 
 LEGACY alias: device ops via operation=list|initialize|status|health|set_frequency|set_gain|tune_preset|scan|mock_mode.

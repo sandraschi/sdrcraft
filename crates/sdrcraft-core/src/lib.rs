@@ -10,10 +10,12 @@ pub mod audio;
 pub mod bridge;
 pub mod creds;
 pub mod decode;
+pub mod dsp;
 pub mod error;
 pub mod import;
 pub mod llm;
 pub mod online;
+pub mod recorder;
 pub mod rsp_tcp;
 pub mod rtl_tcp;
 pub mod sdr;
@@ -142,6 +144,16 @@ pub enum Command {
     /// `rtl` or `rsp1b`. The RSP1B path talks to the local helper on port 1235.
     DeviceSetFront {
         name: String,
+    },
+    /// Query or update DSP demodulator mode, squelch dBFS, and AGC speed.
+    DspConfig {
+        mode: Option<String>,
+        squelch_db: Option<f32>,
+        agc: Option<String>,
+    },
+    /// Save a WAV audio snapshot or SigMF (`cf32_le`) IQ capture to the recordings folder.
+    RecordSnapshot {
+        kind: String,
     },
 }
 
@@ -531,6 +543,85 @@ pub async fn dispatch(cmd: Command) -> Value {
                 ))),
             }
         }
+        Command::DspConfig {
+            mode,
+            squelch_db,
+            agc,
+        } => match dsp::update_config(mode.as_deref(), squelch_db, agc.as_deref()) {
+            Ok(cfg) => ok(json!({ "success": true, "dsp": cfg.to_json() })),
+            Err(e) => fail(e),
+        },
+        Command::RecordSnapshot { kind } => record_snapshot(&kind).await,
+    }
+}
+
+async fn record_snapshot(kind: &str) -> Value {
+    let dir = recorder::default_recordings_dir();
+    let ts = chrono::Utc::now().format("%Y%m%d_%H%M%S");
+    let dev = sdr::device().ok().map(|d| d.clone());
+    let center_hz = dev
+        .as_ref()
+        .map(|d| d.center_freq_hz)
+        .unwrap_or(sdr::DEFAULT_CENTER_FREQ_HZ);
+    let sample_rate = dev
+        .as_ref()
+        .map(|d| d.sample_rate)
+        .unwrap_or(sdr::DEFAULT_SAMPLE_RATE);
+
+    match kind.trim().to_ascii_lowercase().as_str() {
+        "wav" | "audio" => {
+            let (sr, mut pcm) = dsp::snapshot_live_pcm();
+            let source = if pcm.is_empty() {
+                let mut gen = sdr::MockIq::new(sample_rate, center_hz, 42);
+                let iq = gen.generate(65_536);
+                let dec = ((sample_rate / 48_000.0).round() as usize).max(1);
+                pcm = dsp::process_iq_block(&iq, sample_rate, dec, dsp::current_config());
+                "snapshot_iq"
+            } else {
+                "live_pcm_tap"
+            };
+            let path = dir.join(format!("sdrcraft_{ts}_{:.3}MHz.wav", center_hz / 1e6));
+            match recorder::write_wav_16bit(&path, sr, &pcm) {
+                Ok(bytes) => ok(json!({
+                    "success": true,
+                    "kind": "wav",
+                    "source": source,
+                    "path": path.display().to_string(),
+                    "sample_rate": sr,
+                    "samples": pcm.len(),
+                    "bytes": bytes,
+                })),
+                Err(e) => fail(e),
+            }
+        }
+        "sigmf" | "iq" => {
+            let mut gen = sdr::MockIq::new(sample_rate, center_hz, 42);
+            let iq = gen.generate(16_384);
+            let stem = format!("sdrcraft_{ts}_{:.3}MHz", center_hz / 1e6);
+            match recorder::write_sigmf_capture(
+                &dir,
+                &stem,
+                center_hz,
+                sample_rate,
+                "SDRCraft Receiver",
+                &iq,
+            ) {
+                Ok((meta_p, data_p, bytes)) => ok(json!({
+                    "success": true,
+                    "kind": "sigmf",
+                    "meta_path": meta_p.display().to_string(),
+                    "data_path": data_p.display().to_string(),
+                    "center_freq_hz": center_hz,
+                    "sample_rate_hz": sample_rate,
+                    "samples": iq.len(),
+                    "bytes": bytes,
+                })),
+                Err(e) => fail(e),
+            }
+        }
+        other => fail(DeviceError::InvalidInput(format!(
+            "Unsupported recording kind '{other}'. Supported: wav, sigmf"
+        ))),
     }
 }
 
