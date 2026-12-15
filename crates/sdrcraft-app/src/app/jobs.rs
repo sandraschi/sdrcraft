@@ -307,6 +307,36 @@ impl SdrApp {
         });
     }
 
+    pub(super) fn spawn_decode_live(&mut self) {
+        self.spawn(move || async move {
+            Job::Decode(
+                dispatch(Command::DecodeLive {
+                    mode: "morse".to_string(),
+                    tone_hz: Some(700.0),
+                })
+                .await,
+            )
+        });
+    }
+
+    pub(super) fn spawn_rsp_controls(&mut self) {
+        let rf_notch = Some(self.rsp_rf_notch);
+        let dab_notch = Some(self.rsp_dab_notch);
+        let bias_t = Some(self.rsp_bias_t);
+        let bandwidth_khz = Some(self.rsp_bw_khz);
+        self.spawn(move || async move {
+            Job::Status(
+                dispatch(Command::RspControls {
+                    rf_notch,
+                    dab_notch,
+                    bias_t,
+                    bandwidth_khz,
+                })
+                .await,
+            )
+        });
+    }
+
     pub(super) fn spawn_stations_search(&mut self, query: String, band: Option<String>) {
         self.spawn(move || async move {
             Job::Stations(

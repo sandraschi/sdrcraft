@@ -182,3 +182,12 @@
 @id	sdr.record_snapshot	[Save WAV audio or SigMF IQ recording snapshot ~]
 @id	ui.dsp.rec_wav	[Rec WAV ~]
 @id	ui.dsp.rec_sigmf	[Rec SigMF ~]
+
+# Live decode, SigMF playback, and RSP1B controls.
+@id	sdr.decode_live	[Decode live Morse audio from the PCM tap ~]
+@id	sdr.load_sigmf	[Load a recorded SigMF IQ capture into the spectrum ~]
+@id	sdr.rsp_controls	[Query or set SDRplay RSP1B notches, Bias-T, and bandwidth ~]
+@id	ui.listen.decode_live	[Decode Live CW ~]
+@id	ui.rsp.rf_notch	[MW/FM Notch ~]
+@id	ui.rsp.dab_notch	[DAB Notch ~]
+@id	ui.rsp.bias_t	[Bias-T (4.7V) ~]

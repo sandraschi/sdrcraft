@@ -184,3 +184,12 @@
 @id	sdr.record_snapshot	WAV-Audio oder SigMF-IQ-Aufnahme speichern
 @id	ui.dsp.rec_wav	WAV aufn.
 @id	ui.dsp.rec_sigmf	SigMF aufn.
+
+# Live decode, SigMF playback, and RSP1B controls.
+@id	sdr.decode_live	Live-Morse-Audio aus dem PCM-Puffer dekodieren
+@id	sdr.load_sigmf	Gespeicherte SigMF-IQ-Aufnahme im Spektrum laden
+@id	sdr.rsp_controls	SDRplay-RSP1B-Notchfilter, Bias-T und Bandbreite einstellen
+@id	ui.listen.decode_live	Live-CW dekodieren
+@id	ui.rsp.rf_notch	MW/FM-Notch
+@id	ui.rsp.dab_notch	DAB-Notch
+@id	ui.rsp.bias_t	Bias-T (4,7V)

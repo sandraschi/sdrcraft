@@ -169,6 +169,9 @@ impl SdrApp {
                 let text = self.decode_input.clone();
                 self.spawn_decode_text(mode, text);
             }
+            if ui.button(self.tr("ui.listen.decode_live")).clicked() {
+                self.spawn_decode_live();
+            }
         });
         if !self.decode_report.is_empty() {
             ui.label(&self.decode_report);
@@ -504,8 +507,51 @@ impl SdrApp {
                 self.spawn_gain(gain);
             }
         });
+        if self.front_rsp {
+            ui.horizontal_wrapped(|ui| {
+                ui.strong("RSP1B:");
+                let rf_lbl = self.tr("ui.rsp.rf_notch");
+                if ui.checkbox(&mut self.rsp_rf_notch, rf_lbl).changed() {
+                    self.spawn_rsp_controls();
+                }
+                let dab_lbl = self.tr("ui.rsp.dab_notch");
+                if ui.checkbox(&mut self.rsp_dab_notch, dab_lbl).changed() {
+                    self.spawn_rsp_controls();
+                }
+                let bt_lbl = self.tr("ui.rsp.bias_t");
+                if ui.checkbox(&mut self.rsp_bias_t, bt_lbl).changed() {
+                    self.spawn_rsp_controls();
+                }
+                ui.small("IF BW:");
+                for bw in [200u32, 600, 1536, 5000, 8000] {
+                    if ui
+                        .selectable_label(self.rsp_bw_khz == bw, format!("{bw}k"))
+                        .clicked()
+                    {
+                        self.rsp_bw_khz = bw;
+                        self.spawn_rsp_controls();
+                    }
+                }
+            });
+        }
         ui.separator();
         ui.strong("Frequency scan");
+        ui.horizontal_wrapped(|ui| {
+            ui.small("Presets:");
+            for (name, s, e, st) in [
+                ("FM", 87.5, 108.0, 0.25),
+                ("Airband", 118.0, 137.0, 0.25),
+                ("2m Ham", 144.0, 146.0, 0.05),
+                ("PMR446", 446.0, 446.2, 0.0125),
+            ] {
+                if ui.small_button(name).clicked() {
+                    self.scan_start = s;
+                    self.scan_end = e;
+                    self.scan_step = st;
+                    self.spawn_scan(s, e, st);
+                }
+            }
+        });
         ui.horizontal(|ui| {
             ui.label("Start");
             ui.add(egui::DragValue::new(&mut self.scan_start).speed(1.0));
@@ -517,7 +563,7 @@ impl SdrApp {
                 self.spawn_scan(self.scan_start, self.scan_end, self.scan_step);
             }
         });
-        ui.small("Max 100 steps; 0.1 s dwell per step; Demo IQ when unconfigured.");
+        ui.small("Max 100 steps; 0.1 s dwell per step; click any peak to tune directly.");
         if let Some(results) = self
             .scan_json
             .get("scan_results")
@@ -526,13 +572,19 @@ impl SdrApp {
         {
             ui.small(format!("{} step(s)", results.len()));
             for row in results.iter().take(12) {
-                ui.monospace(format!(
-                    "{:.2} MHz  {:.1} dB",
-                    row.get("frequency_mhz")
-                        .and_then(Value::as_f64)
-                        .unwrap_or(0.0),
-                    row.get("peak_db").and_then(Value::as_f64).unwrap_or(0.0)
-                ));
+                let freq = row
+                    .get("frequency_mhz")
+                    .and_then(Value::as_f64)
+                    .unwrap_or(0.0);
+                let db = row.get("peak_db").and_then(Value::as_f64).unwrap_or(0.0);
+                ui.horizontal(|ui| {
+                    if ui.small_button(format!("{freq:.3} MHz")).clicked() {
+                        self.tune_mhz = freq;
+                        self.spawn_tune(freq);
+                        self.spawn_spectrum();
+                    }
+                    ui.monospace(format!("{db:.1} dB"));
+                });
             }
         }
     }
