@@ -587,6 +587,40 @@ impl SdrApp {
                 });
             }
         }
+        ui.separator();
+        ui.horizontal_wrapped(|ui| {
+            ui.strong("Recordings");
+            if ui.small_button(self.tr("ui.recordings.refresh")).clicked() {
+                self.spawn_list_recordings();
+            }
+        });
+        if let Some(items) = self
+            .recordings_json
+            .get("recordings")
+            .and_then(Value::as_array)
+            .cloned()
+        {
+            if items.is_empty() {
+                ui.small("No recordings yet - click Rec WAV or Rec SigMF above.");
+            } else {
+                for item in items.iter().take(8) {
+                    let name = item.get("name").and_then(Value::as_str).unwrap_or("");
+                    let kind = item.get("kind").and_then(Value::as_str).unwrap_or("");
+                    let path = item.get("path").and_then(Value::as_str).unwrap_or("");
+                    let kb = item.get("bytes").and_then(Value::as_u64).unwrap_or(0) / 1024;
+                    ui.horizontal(|ui| {
+                        ui.monospace(format!("{name} ({kb} KB)"));
+                        if kind == "sigmf"
+                            && ui
+                                .small_button(self.tr("ui.recordings.load_sigmf"))
+                                .clicked()
+                        {
+                            self.spawn_load_sigmf(path.to_string());
+                        }
+                    });
+                }
+            }
+        }
     }
 
     pub(super) fn page_waterfall(&mut self, ui: &mut egui::Ui) {

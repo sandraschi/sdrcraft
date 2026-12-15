@@ -144,6 +144,11 @@ impl SdrApp {
                     self.show_raw(&value);
                     self.note("scan complete");
                 }
+                Job::Recordings(value) => {
+                    self.recordings_json = value.clone();
+                    self.show_raw(&value);
+                    self.note("recordings refreshed");
+                }
                 Job::Audio(value) => {
                     self.audio_running = value
                         .get("running")
@@ -303,7 +308,29 @@ impl SdrApp {
     pub(super) fn spawn_record_snapshot(&mut self, kind: &'static str) {
         let k = kind.to_string();
         self.spawn(move || async move {
-            Job::Status(dispatch(Command::RecordSnapshot { kind: k }).await)
+            let _ = dispatch(Command::RecordSnapshot { kind: k }).await;
+            Job::Recordings(dispatch(Command::ListRecordings).await)
+        });
+    }
+
+    pub(super) fn spawn_list_recordings(&mut self) {
+        self.spawn(move || async move { Job::Recordings(dispatch(Command::ListRecordings).await) });
+    }
+
+    pub(super) fn spawn_load_sigmf(&mut self, path: String) {
+        self.spawn(move || async move {
+            let v = dispatch(Command::LoadSigmf { path }).await;
+            let freqs = v
+                .get("frequencies")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(Value::as_f64).collect())
+                .unwrap_or_default();
+            let power = v
+                .get("power_db")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(Value::as_f64).collect())
+                .unwrap_or_default();
+            Job::Spectrum { freqs, power }
         });
     }
 

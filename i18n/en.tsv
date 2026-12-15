@@ -193,3 +193,8 @@
 @id	ui.rsp.rf_notch	MW/FM Notch
 @id	ui.rsp.dab_notch	DAB Notch
 @id	ui.rsp.bias_t	Bias-T (4.7V)
+
+# Recordings list and SigMF replay.
+@id	sdr.list_recordings	List saved WAV and SigMF recordings
+@id	ui.recordings.refresh	List Recordings
+@id	ui.recordings.load_sigmf	Load in Panadapter
