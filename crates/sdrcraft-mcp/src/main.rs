@@ -550,10 +550,10 @@ mod tests {
     use crate::mcp::call_tool;
 
     #[test]
-    fn catalog_lists_50_tools() {
+    fn catalog_lists_53_tools() {
         let tools = tools_list();
         let items = tools.as_array().cloned().unwrap_or_default();
-        assert_eq!(items.len(), 50);
+        assert_eq!(items.len(), 53);
         let names: Vec<String> = items
             .iter()
             .filter_map(|t| t.get("name").and_then(Value::as_str))

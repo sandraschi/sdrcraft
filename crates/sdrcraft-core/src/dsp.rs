@@ -111,6 +111,10 @@ pub struct DspConfig {
     pub deemphasis_us: f32,
     /// CW BFO beat pitch in Hz.
     pub cw_bfo_hz: f64,
+    /// Software output volume multiplier (`0.0..=2.0`, default `1.0`).
+    pub volume: f32,
+    /// Mute audio output when `true`.
+    pub muted: bool,
 }
 
 impl Default for DspConfig {
@@ -121,6 +125,8 @@ impl Default for DspConfig {
             agc: AgcSpeed::Medium,
             deemphasis_us: 50.0,
             cw_bfo_hz: 700.0,
+            volume: 1.0,
+            muted: false,
         }
     }
 }
@@ -134,6 +140,8 @@ impl DspConfig {
             "agc": self.agc.as_str(),
             "deemphasis_us": self.deemphasis_us,
             "cw_bfo_hz": self.cw_bfo_hz,
+            "volume": self.volume,
+            "muted": self.muted,
         })
     }
 }
@@ -180,6 +188,25 @@ pub fn update_config(
         guard.agc = a;
     }
     Ok(*guard)
+}
+
+/// Update software volume (`0.0..=2.0`) and/or mute state directly.
+pub fn set_audio_gain(volume: Option<f32>, muted: Option<bool>) -> DspConfig {
+    if let Ok(mut guard) = DSP_CONFIG
+        .get_or_init(|| Mutex::new(DspConfig::default()))
+        .lock()
+    {
+        if let Some(v) = volume {
+            if v.is_finite() {
+                guard.volume = v.clamp(0.0, 2.0);
+            }
+        }
+        if let Some(m) = muted {
+            guard.muted = m;
+        }
+        return *guard;
+    }
+    DspConfig::default()
 }
 
 // ---------------------------------------------------------------------------
@@ -342,7 +369,45 @@ pub fn process_iq_block(
         apply_deemphasis(&mut audio, audio_rate, cfg.deemphasis_us);
     }
     apply_agc(&mut audio, cfg.agc);
+    if cfg.muted {
+        audio.fill(0.0);
+    } else if (cfg.volume - 1.0).abs() > 1e-4 {
+        for s in &mut audio {
+            *s = (*s * cfg.volume).clamp(-0.98, 0.98);
+        }
+    }
+    update_audio_vu(&audio);
     audio
+}
+
+static AUDIO_VU: OnceLock<Mutex<(f32, f32)>> = OnceLock::new();
+
+fn update_audio_vu(samples: &[f32]) {
+    if samples.is_empty() {
+        return;
+    }
+    let mut sum_sq = 0.0f32;
+    let mut peak = 0.0f32;
+    for &s in samples {
+        let a = s.abs();
+        sum_sq += a * a;
+        if a > peak {
+            peak = a;
+        }
+    }
+    let rms = (sum_sq / samples.len() as f32).sqrt().clamp(0.0, 1.0);
+    if let Ok(mut guard) = AUDIO_VU.get_or_init(|| Mutex::new((0.0, 0.0))).lock() {
+        *guard = (rms, peak.clamp(0.0, 1.0));
+    }
+}
+
+/// Latest `(rms, peak)` normalized `0.0..=1.0` audio VU meter levels.
+pub fn current_audio_vu() -> (f32, f32) {
+    AUDIO_VU
+        .get_or_init(|| Mutex::new((0.0, 0.0)))
+        .lock()
+        .map(|g| *g)
+        .unwrap_or((0.0, 0.0))
 }
 
 // ---------------------------------------------------------------------------

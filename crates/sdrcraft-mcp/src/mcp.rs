@@ -71,6 +71,9 @@ pub(crate) fn tools_list() -> Value {
         tool("sdr.load_sigmf", "Load a recorded SigMF .sigmf-meta capture and compute its spectrum.", &[("path", "string")], &["path"]),
         tool("sdr.rsp_controls", "Query or update SDRplay RSP1B front-end controls (rf_notch, dab_notch, bias_t, bandwidth_khz).", &[("rf_notch", "boolean"), ("dab_notch", "boolean"), ("bias_t", "boolean"), ("bandwidth_khz", "integer")], &[]),
         tool("sdr.list_recordings", "List saved WAV and SigMF recordings in the app recordings folder.", &[], &[]),
+        tool("sdr.bookmarks_list", "List saved user frequency bookmarks.", &[], &[]),
+        tool("sdr.bookmark_add", "Save a frequency bookmark (name, freq_mhz, mode, notes).", &[("name", "string"), ("freq_mhz", "number"), ("mode", "string"), ("notes", "string")], &["name", "freq_mhz"]),
+        tool("sdr.bookmark_delete", "Delete a user frequency bookmark by id.", &[("id", "string")], &["id"]),
         // -- legacy portmanteau aliases (5) --
         tool("sdr_device", "LEGACY alias: device ops via operation=list|initialize|status|health|set_frequency|set_gain|tune_preset|scan|mock_mode.", &[("operation", "string")], &[]),
         tool("sdr_spectrum", "LEGACY alias: operation=spectrum|waterfall|start_websocket|stop_websocket|websocket_status|audio_status.", &[("operation", "string")], &[]),
@@ -370,6 +373,27 @@ async fn dispatch_named(name: &str, args: &Value) -> Value {
                 .map(|v| v as u32),
         },
         "sdr.list_recordings" => Command::ListRecordings,
+        "sdr.bookmarks_list" => Command::BookmarksList,
+        "sdr.bookmark_add" => {
+            let name = match req_string(args, "name", "bookmark_add") {
+                Ok(v) => v,
+                Err(m) => return err(m),
+            };
+            let freq_mhz = match req_f64(args, "freq_mhz", "bookmark_add") {
+                Ok(v) => v,
+                Err(m) => return err(m),
+            };
+            Command::BookmarkAdd {
+                name,
+                freq_mhz,
+                mode: opt_string(args, "mode").unwrap_or_else(|| "wfm".to_string()),
+                notes: opt_string(args, "notes"),
+            }
+        }
+        "sdr.bookmark_delete" => match req_string(args, "id", "bookmark_delete") {
+            Ok(id) => Command::BookmarkDelete { id },
+            Err(m) => return err(m),
+        },
         "sdr.set_frequency" => match req_f64(args, "mhz", "set_frequency") {
             Ok(mhz) => Command::DeviceSetFreq { mhz },
             Err(message) => return err(message),

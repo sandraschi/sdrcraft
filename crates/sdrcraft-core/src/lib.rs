@@ -7,6 +7,7 @@
 //! Phase-3 crate named (no silent stubs — the error says what and when).
 
 pub mod audio;
+pub mod bookmarks;
 pub mod bridge;
 pub mod creds;
 pub mod decode;
@@ -175,6 +176,19 @@ pub enum Command {
     },
     /// List saved WAV and SigMF recordings inside the app recordings folder.
     ListRecordings,
+    /// List user frequency bookmarks from `bookmarks.json`.
+    BookmarksList,
+    /// Save a frequency bookmark (name, freq_mhz, mode, optional notes).
+    BookmarkAdd {
+        name: String,
+        freq_mhz: f64,
+        mode: String,
+        notes: Option<String>,
+    },
+    /// Delete a frequency bookmark by id.
+    BookmarkDelete {
+        id: String,
+    },
 }
 
 pub(crate) fn ok(data: Value) -> Value {
@@ -605,6 +619,35 @@ pub async fn dispatch(cmd: Command) -> Value {
                 "count": items.len(),
                 "recordings": items,
             }))
+        }
+        Command::BookmarksList => ok(bookmarks::list_json(&bookmarks::default_bookmarks_path())),
+        Command::BookmarkAdd {
+            name,
+            freq_mhz,
+            mode,
+            notes,
+        } => {
+            let path = bookmarks::default_bookmarks_path();
+            match bookmarks::add_bookmark(&path, &name, freq_mhz, &mode, notes.as_deref()) {
+                Ok(item) => ok(json!({
+                    "success": true,
+                    "bookmark": item,
+                    "bookmarks": bookmarks::load_bookmarks(&path),
+                })),
+                Err(e) => fail(e),
+            }
+        }
+        Command::BookmarkDelete { id } => {
+            let path = bookmarks::default_bookmarks_path();
+            match bookmarks::delete_bookmark(&path, &id) {
+                Ok(removed) => ok(json!({
+                    "success": true,
+                    "removed": removed,
+                    "id": id,
+                    "bookmarks": bookmarks::load_bookmarks(&path),
+                })),
+                Err(e) => fail(e),
+            }
         }
     }
 }

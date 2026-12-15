@@ -273,6 +273,24 @@ List saved WAV and SigMF recordings in the app recordings folder.
 
 No parameters.
 
+## `sdr.bookmarks_list`
+
+List saved user frequency bookmarks.
+
+No parameters.
+
+## `sdr.bookmark_add`
+
+Save a frequency bookmark (name, freq_mhz, mode, notes).
+
+Parameters: `freq_mhz`, `mode`, `name`, `notes`
+
+## `sdr.bookmark_delete`
+
+Delete a user frequency bookmark by id.
+
+Parameters: `id`
+
 ## `sdr_device`
 
 LEGACY alias: device ops via operation=list|initialize|status|health|set_frequency|set_gain|tune_preset|scan|mock_mode.
