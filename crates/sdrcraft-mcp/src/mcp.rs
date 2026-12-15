@@ -74,6 +74,7 @@ pub(crate) fn tools_list() -> Value {
         tool("sdr.bookmarks_list", "List saved user frequency bookmarks.", &[], &[]),
         tool("sdr.bookmark_add", "Save a frequency bookmark (name, freq_mhz, mode, notes).", &[("name", "string"), ("freq_mhz", "number"), ("mode", "string"), ("notes", "string")], &["name", "freq_mhz"]),
         tool("sdr.bookmark_delete", "Delete a user frequency bookmark by id.", &[("id", "string")], &["id"]),
+        tool("sdr.skill_read", "List bundled Agent Skills (omit name) or read one skill's SKILL.md body.", &[("name", "string")], &[]),
         // -- legacy portmanteau aliases (5) --
         tool("sdr_device", "LEGACY alias: device ops via operation=list|initialize|status|health|set_frequency|set_gain|tune_preset|scan|mock_mode.", &[("operation", "string")], &[]),
         tool("sdr_spectrum", "LEGACY alias: operation=spectrum|waterfall|start_websocket|stop_websocket|websocket_status|audio_status.", &[("operation", "string")], &[]),
@@ -394,6 +395,9 @@ async fn dispatch_named(name: &str, args: &Value) -> Value {
             Ok(id) => Command::BookmarkDelete { id },
             Err(m) => return err(m),
         },
+        "sdr.skill_read" => Command::SkillRead {
+            name: opt_string(args, "name"),
+        },
         "sdr.set_frequency" => match req_f64(args, "mhz", "set_frequency") {
             Ok(mhz) => Command::DeviceSetFreq { mhz },
             Err(message) => return err(message),
@@ -606,11 +610,38 @@ pub(crate) async fn run_mcp_stdio() -> Result<(), String> {
                 &id,
                 json!({
                     "protocolVersion": "2026-07-28",
-                    "capabilities": { "tools": {} },
-                    "serverInfo": { "name": "sdrcraft-mcp", "version": "0.1.0" },
+                    "capabilities": {
+                        "tools": {},
+                        "resources": { "listChanged": false }
+                    },
+                    "serverInfo": {
+                        "name": "sdrcraft-mcp",
+                        "version": env!("CARGO_PKG_VERSION")
+                    },
                 }),
             ),
             "notifications/initialized" => {}
+            "resources/list" => respond(&id, sdrcraft_core::skills::resources_list_json()),
+            "resources/read" => {
+                let uri = msg
+                    .get("params")
+                    .and_then(|p| p.get("uri"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                match sdrcraft_core::skills::find_by_uri(uri) {
+                    Some(skill) => respond(
+                        &id,
+                        json!({
+                            "contents": [{
+                                "uri": skill.uri,
+                                "mimeType": "text/markdown",
+                                "text": skill.content,
+                            }]
+                        }),
+                    ),
+                    None => respond_error(&id, -32002, &format!("Resource not found: {uri}")),
+                }
+            }
             "tools/list" => respond(&id, json!({ "tools": tools_list() })),
             "tools/call" => {
                 let params = msg.get("params").cloned().unwrap_or(json!({}));

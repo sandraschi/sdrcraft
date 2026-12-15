@@ -1,0 +1,33 @@
+# SDRCraft - LLM Index (`llms.txt`)
+
+Pure-Rust receive-only desktop SDR workstation and MCP server (`sdrcraft-core`, `sdrcraft-mcp`, `sdrcraft-app`, `sdrcraft-rsp`). No transmit path. `#![forbid(unsafe_code)]`, zero-panic lints.
+
+## Key Docs
+- README.md: overview, feature matrix, hardware buying guide, quick commands
+- HELP.md: 7 Help Center sections compiled into the binary
+- INSTALL.md: setup.exe, portable zip, Zadig/rtl_tcp, SDRconnect/RSP1B install steps
+- docs/PRD.md: product requirements and acceptance spec
+- docs/TIERED_PLAN.md: phased roadmap (Phases A, B, C completed in v0.3.0)
+- docs/commands.md: canonical MCP/CLI command catalog (generated from sdrcraft-mcp)
+- docs/TROUBLESHOOTING.md: common driver, antenna, audio, and RSP1B fixes
+- docs/RSP1B.md: SDRplay RSP1B setup, notches, gain, and longwave/HF guide
+- docs/SIGNAL_ATLAS.md: 10 kHz to 1.7 GHz signal field guide
+- docs/i18n.md: craft-i18n catalog status (`en`, `de`, `en-XA`, `ar-XB`)
+- AGENTS.md: build rules, crate layers, and hard constraints
+
+## Source Entry Points
+- crates/sdrcraft-core/src/lib.rs: Command enum + async dispatch bus
+- crates/sdrcraft-core/src/dsp.rs: WFM/NFM/AM/USB/LSB/CW demodulators, squelch, AGC, VU meter, PCM tap
+- crates/sdrcraft-core/src/recorder.rs: 16-bit WAV + SigMF cf32_le capture/replay
+- crates/sdrcraft-core/src/bookmarks.rs: persistent frequency memory bank
+- crates/sdrcraft-core/src/rsp_tcp.rs & rtl_tcp.rs: RSP1B (:1235) and RTL-SDR (:1234) IQ clients
+- crates/sdrcraft-mcp/src/main.rs & mcp.rs: clap JSON CLI + MCP 2026-07-28 stdio server
+- crates/sdrcraft-app/src/app/mod.rs & panadapter.rs: egui 0.37 desktop shell and RF panadapter
+- crates/sdrcraft-app/src/bin/sdrcraft-rsp.rs: local SDRplay API v3 helper binary
+
+## Build, Test & Gates
+- cargo clippy --workspace --all-targets -- -D warnings
+- cargo test --workspace
+- cargo run -p sdrcraft-app -- --smoke
+- cargo run -p sdrcraft-mcp -- status
+- just gates   # runs craft-gates.py (text, assets, docs, layers, i18n, commands)

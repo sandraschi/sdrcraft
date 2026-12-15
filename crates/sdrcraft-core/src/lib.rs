@@ -21,6 +21,7 @@ pub mod recorder;
 pub mod rsp_tcp;
 pub mod rtl_tcp;
 pub mod sdr;
+pub mod skills;
 pub mod stations;
 pub mod ws;
 
@@ -188,6 +189,10 @@ pub enum Command {
     /// Delete a frequency bookmark by id.
     BookmarkDelete {
         id: String,
+    },
+    /// List bundled Agent Skills or read one skill body by name.
+    SkillRead {
+        name: Option<String>,
     },
 }
 
@@ -647,6 +652,23 @@ pub async fn dispatch(cmd: Command) -> Value {
                     "bookmarks": bookmarks::load_bookmarks(&path),
                 })),
                 Err(e) => fail(e),
+            }
+        }
+        Command::SkillRead { name } => {
+            match name.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                None => ok(skills::list_json()),
+                Some(n) => match skills::find_by_name(n) {
+                    Some(skill) => ok(json!({
+                        "success": true,
+                        "name": skill.name,
+                        "uri": skill.uri,
+                        "description": skill.description,
+                        "content": skill.content,
+                    })),
+                    None => fail(DeviceError::InvalidInput(format!(
+                    "Unknown skill '{n}'. Call sdr.skill_read without name to list bundled skills."
+                ))),
+                },
             }
         }
     }
