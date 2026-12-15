@@ -274,17 +274,36 @@ impl SdrApp {
 
     pub(super) fn spawn_audio_toggle(&mut self) {
         let start = !self.audio_running;
+        let mode = self.dsp_mode.clone();
         self.spawn(move || async move {
             if start {
-                Job::Audio(
-                    dispatch(Command::SpectrumAudioStart {
-                        mode: "fm".to_string(),
-                    })
-                    .await,
-                )
+                Job::Audio(dispatch(Command::SpectrumAudioStart { mode }).await)
             } else {
                 Job::Audio(dispatch(Command::SpectrumAudioStop).await)
             }
+        });
+    }
+
+    pub(super) fn spawn_dsp_config(&mut self) {
+        let mode = Some(self.dsp_mode.clone());
+        let squelch_db = Some(self.squelch_db);
+        let agc = Some(self.agc_mode.clone());
+        self.spawn(move || async move {
+            Job::Status(
+                dispatch(Command::DspConfig {
+                    mode,
+                    squelch_db,
+                    agc,
+                })
+                .await,
+            )
+        });
+    }
+
+    pub(super) fn spawn_record_snapshot(&mut self, kind: &'static str) {
+        let k = kind.to_string();
+        self.spawn(move || async move {
+            Job::Status(dispatch(Command::RecordSnapshot { kind: k }).await)
         });
     }
 

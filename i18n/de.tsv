@@ -178,3 +178,9 @@
 @id	ui.panadapter.clear_peak	Spitzenwert löschen
 @id	ui.panadapter.band_plan	Bandplan
 @id	ui.panadapter.auto_range	Auto-dB
+
+# Phase C DSP and recording.
+@id	sdr.dsp_config	DSP-Demodulator, Rauschsperre und AGC einstellen
+@id	sdr.record_snapshot	WAV-Audio oder SigMF-IQ-Aufnahme speichern
+@id	ui.dsp.rec_wav	WAV aufn.
+@id	ui.dsp.rec_sigmf	SigMF aufn.

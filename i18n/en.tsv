@@ -178,3 +178,9 @@
 @id	ui.panadapter.clear_peak	Clear Peak
 @id	ui.panadapter.band_plan	Band Plan
 @id	ui.panadapter.auto_range	Auto dB
+
+# Phase C DSP and recording.
+@id	sdr.dsp_config	Query or set DSP demodulator mode, squelch, and AGC
+@id	sdr.record_snapshot	Save WAV audio or SigMF IQ recording snapshot
+@id	ui.dsp.rec_wav	Rec WAV
+@id	ui.dsp.rec_sigmf	Rec SigMF

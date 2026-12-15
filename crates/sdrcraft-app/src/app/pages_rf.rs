@@ -363,20 +363,50 @@ impl SdrApp {
                 }
             }
             ui.separator();
-            ui.small("BW:");
-            for (label, khz) in [
-                ("WFM", 150.0),
-                ("NFM", 12.5),
-                ("AM", 10.0),
-                ("SSB", 2.7),
-                ("CW", 0.5),
+            ui.small("Mode:");
+            for (label, mode_id, khz) in [
+                ("WFM", "wfm", 150.0),
+                ("NFM", "nfm", 12.5),
+                ("AM", "am", 10.0),
+                ("USB", "usb", 2.7),
+                ("LSB", "lsb", 2.7),
+                ("CW", "cw", 0.5),
             ] {
                 if ui
-                    .selectable_label((self.passband_khz - khz).abs() < 0.1, label)
+                    .selectable_label(self.dsp_mode == mode_id, label)
                     .clicked()
                 {
+                    self.dsp_mode = mode_id.to_string();
                     self.passband_khz = khz;
+                    self.spawn_dsp_config();
                 }
+            }
+            ui.separator();
+            ui.small("SQL:");
+            if ui
+                .add(
+                    egui::DragValue::new(&mut self.squelch_db)
+                        .speed(1.0)
+                        .range(-120.0..=0.0)
+                        .suffix(" dB"),
+                )
+                .changed()
+            {
+                self.spawn_dsp_config();
+            }
+            ui.small("AGC:");
+            for agc in ["off", "fast", "medium", "slow"] {
+                if ui.selectable_label(self.agc_mode == agc, agc).clicked() {
+                    self.agc_mode = agc.to_string();
+                    self.spawn_dsp_config();
+                }
+            }
+            ui.separator();
+            if ui.small_button(self.tr("ui.dsp.rec_wav")).clicked() {
+                self.spawn_record_snapshot("wav");
+            }
+            if ui.small_button(self.tr("ui.dsp.rec_sigmf")).clicked() {
+                self.spawn_record_snapshot("sigmf");
             }
             ui.separator();
             ui.small("Step:");
