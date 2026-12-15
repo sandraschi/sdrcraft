@@ -62,19 +62,69 @@ pub(super) fn crisp_light_visuals() -> egui::Visuals {
     visuals
 }
 
-/// Theme + typography. Styles are per-theme (`style_of`/`set_style_of`);
-/// fonts are re-applied on every toggle (called in `new` and on flip).
-pub(super) fn apply_theme(ctx: &egui::Context, dark_mode: bool) {
-    let theme = if dark_mode {
+/// Selectable Craft radio workstation skins.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum AppSkin {
+    ObsidianCyan,
+    AmberRig,
+    PhosphorNight,
+    CrispLight,
+}
+
+impl AppSkin {
+    pub(super) const ALL: &'static [Self] = &[
+        Self::ObsidianCyan,
+        Self::AmberRig,
+        Self::PhosphorNight,
+        Self::CrispLight,
+    ];
+
+    pub(super) fn label(self) -> &'static str {
+        match self {
+            Self::ObsidianCyan => "Obsidian Cyan (Dark)",
+            Self::AmberRig => "Amber Rig (Vintage Dark)",
+            Self::PhosphorNight => "Phosphor Night (Green)",
+            Self::CrispLight => "Crisp Light",
+        }
+    }
+
+    pub(super) fn is_dark(self) -> bool {
+        !matches!(self, Self::CrispLight)
+    }
+}
+
+pub(super) fn apply_skin(ctx: &egui::Context, skin: AppSkin) {
+    let dark = skin.is_dark();
+    let theme = if dark {
         egui::Theme::Dark
     } else {
         egui::Theme::Light
     };
-    ctx.set_visuals(if dark_mode {
-        harsh_visuals()
-    } else {
-        crisp_light_visuals()
-    });
+    let visuals = match skin {
+        AppSkin::ObsidianCyan => harsh_visuals(),
+        AppSkin::AmberRig => {
+            let mut v = harsh_visuals();
+            v.panel_fill = egui::Color32::from_rgb(16, 12, 8);
+            v.window_fill = egui::Color32::from_rgb(24, 18, 12);
+            v.extreme_bg_color = egui::Color32::from_rgb(10, 8, 5);
+            v.selection.bg_fill = egui::Color32::from_rgb(120, 72, 16);
+            v.selection.stroke = egui::Stroke::new(1.0, AMBER);
+            v.hyperlink_color = AMBER;
+            v
+        }
+        AppSkin::PhosphorNight => {
+            let mut v = harsh_visuals();
+            v.panel_fill = egui::Color32::from_rgb(6, 14, 10);
+            v.window_fill = egui::Color32::from_rgb(10, 22, 15);
+            v.extreme_bg_color = egui::Color32::from_rgb(4, 9, 6);
+            v.selection.bg_fill = egui::Color32::from_rgb(16, 88, 56);
+            v.selection.stroke = egui::Stroke::new(1.0, EMERALD);
+            v.hyperlink_color = EMERALD;
+            v
+        }
+        AppSkin::CrispLight => crisp_light_visuals(),
+    };
+    ctx.set_visuals(visuals);
     let mut style = (*ctx.style_of(theme)).clone();
     {
         use egui::TextStyle::*;
@@ -93,6 +143,19 @@ pub(super) fn apply_theme(ctx: &egui::Context, dark_mode: bool) {
         style.spacing.button_padding = egui::vec2(10.0, 6.0);
     }
     ctx.set_style_of(theme, style);
+}
+
+/// Theme + typography. Styles are per-theme (`style_of`/`set_style_of`);
+/// fonts are re-applied on every toggle (called in `new` and on flip).
+pub(super) fn apply_theme(ctx: &egui::Context, dark_mode: bool) {
+    apply_skin(
+        ctx,
+        if dark_mode {
+            AppSkin::ObsidianCyan
+        } else {
+            AppSkin::CrispLight
+        },
+    );
 }
 
 /// Ctrl+MouseWheel global zoom via egui's own zoom delta (the sanctioned

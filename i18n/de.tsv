@@ -205,3 +205,7 @@
 @id	sdr.bookmark_delete	Frequenz-Lesezeichen löschen
 @id	ui.bookmark.save	+ Lesezeichen
 @id	ui.audio.mute	Stumm
+
+# Bundled skills.
+@id	sdr.skill_read	Gebündelte Agent-Skills auflisten oder lesen
+@id	ui.help.bundled_skills	Gebündelte Skills...

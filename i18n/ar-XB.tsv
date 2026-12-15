@@ -203,3 +203,7 @@
 @id	sdr.bookmark_delete	[RTL: Delete a user frequency bookmark]
 @id	ui.bookmark.save	[RTL: + Bookmark]
 @id	ui.audio.mute	[RTL: Mute]
+
+# Bundled skills.
+@id	sdr.skill_read	[RTL: List bundled Agent Skills or read a skill body]
+@id	ui.help.bundled_skills	[RTL: Bundled Skills...]

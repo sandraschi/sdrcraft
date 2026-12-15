@@ -291,6 +291,12 @@ Delete a user frequency bookmark by id.
 
 Parameters: `id`
 
+## `sdr.skill_read`
+
+List bundled Agent Skills (omit name) or read one skill's SKILL.md body.
+
+Parameters: `name`
+
 ## `sdr_device`
 
 LEGACY alias: device ops via operation=list|initialize|status|health|set_frequency|set_gain|tune_preset|scan|mock_mode.

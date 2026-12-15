@@ -124,6 +124,8 @@ pub struct SdrApp {
     page: Page,
     dark_mode: bool,
     applied_dark: bool,
+    skin: AppSkin,
+    applied_skin: AppSkin,
     zoom_saved: f32,
     boot: LoadState,
     rt: tokio::runtime::Runtime,
@@ -247,6 +249,16 @@ impl SdrApp {
             page: Page::all().get(page_idx).copied().unwrap_or(Page::Overview),
             dark_mode,
             applied_dark: dark_mode,
+            skin: if dark_mode {
+                AppSkin::ObsidianCyan
+            } else {
+                AppSkin::CrispLight
+            },
+            applied_skin: if dark_mode {
+                AppSkin::ObsidianCyan
+            } else {
+                AppSkin::CrispLight
+            },
             zoom_saved,
             boot: LoadState::Unloaded,
             rt,
@@ -394,6 +406,8 @@ impl SdrApp {
             page: Page::Overview,
             dark_mode: true,
             applied_dark: true,
+            skin: AppSkin::ObsidianCyan,
+            applied_skin: AppSkin::ObsidianCyan,
             zoom_saved: 1.0,
             boot: LoadState::Loaded,
             rt,
@@ -566,8 +580,20 @@ impl eframe::App for SdrApp {
                 ui.separator();
                 theme_toggle_button(ui, &mut self.dark_mode);
                 if self.dark_mode != self.applied_dark {
-                    apply_theme(ui.ctx(), self.dark_mode);
+                    self.skin = if self.dark_mode {
+                        AppSkin::ObsidianCyan
+                    } else {
+                        AppSkin::CrispLight
+                    };
+                    apply_skin(ui.ctx(), self.skin);
                     self.applied_dark = self.dark_mode;
+                    self.applied_skin = self.skin;
+                    self.save_fields();
+                } else if self.skin != self.applied_skin {
+                    self.dark_mode = self.skin.is_dark();
+                    self.applied_dark = self.dark_mode;
+                    apply_skin(ui.ctx(), self.skin);
+                    self.applied_skin = self.skin;
                     self.save_fields();
                 }
                 // Zoom pill doubles as the reset button.

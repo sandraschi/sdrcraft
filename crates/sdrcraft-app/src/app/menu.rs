@@ -28,6 +28,11 @@ const SHORTCUTS: &[ShortcutRow] = &[
     },
     ShortcutRow {
         group: "General",
+        keys: "Ctrl+J",
+        action: "Open AI Chat",
+    },
+    ShortcutRow {
+        group: "General",
         keys: "Ctrl+Q",
         action: "Quit SDRCraft",
     },
@@ -50,13 +55,14 @@ const SHORTCUTS: &[ShortcutRow] = &[
 
 impl SdrApp {
     pub(super) fn handle_global_hotkeys(&mut self, ctx: &egui::Context) {
-        let (palette, shortcuts, toggle_sidebar, prefs, quit) = ctx.input(|i| {
+        let (palette, shortcuts, toggle_sidebar, chat, prefs, quit) = ctx.input(|i| {
             let cmd = i.modifiers.command;
             let shift = i.modifiers.shift;
             (
                 cmd && shift && i.key_pressed(egui::Key::P),
                 i.key_pressed(egui::Key::F1),
                 cmd && !shift && i.key_pressed(egui::Key::B),
+                cmd && !shift && i.key_pressed(egui::Key::J),
                 cmd && !shift && i.key_pressed(egui::Key::Comma),
                 cmd && !shift && i.key_pressed(egui::Key::Q),
             )
@@ -67,6 +73,8 @@ impl SdrApp {
             self.overlay = Overlay::Shortcuts;
         } else if toggle_sidebar {
             self.show_sidebar = !self.show_sidebar;
+        } else if chat {
+            self.page = Page::Chat;
         } else if prefs {
             self.page = Page::Settings;
         } else if quit {
@@ -118,13 +126,14 @@ impl SdrApp {
                 }
                 ui.separator();
                 ui.menu_button(self.tr("ui.menu.interface_theme"), |ui| {
-                    if ui.selectable_label(self.dark_mode, "Dark").clicked() {
-                        self.dark_mode = true;
-                        ui.close();
-                    }
-                    if ui.selectable_label(!self.dark_mode, "Light").clicked() {
-                        self.dark_mode = false;
-                        ui.close();
+                    for skin in AppSkin::ALL {
+                        if ui
+                            .selectable_label(self.skin == *skin, skin.label())
+                            .clicked()
+                        {
+                            self.skin = *skin;
+                            ui.close();
+                        }
                     }
                 });
                 ui.menu_button("Language", |ui| {
@@ -263,6 +272,10 @@ impl SdrApp {
                 }
                 if ui.button("Planned Extensions...").clicked() {
                     self.open_help_center(HelpCenterTab::Planned);
+                    ui.close();
+                }
+                if ui.button(self.tr("ui.help.bundled_skills")).clicked() {
+                    self.open_help_center(HelpCenterTab::BundledSkills);
                     ui.close();
                 }
                 if ui.button("Project Files & Docs...").clicked() {

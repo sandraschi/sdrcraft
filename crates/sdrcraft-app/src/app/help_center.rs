@@ -17,6 +17,7 @@ pub(super) enum HelpCenterTab {
     Pitfalls,
     Planned,
     OtherCrafts,
+    BundledSkills,
     ProjectDocs,
 }
 
@@ -29,6 +30,7 @@ impl HelpCenterTab {
         Self::Pitfalls,
         Self::Planned,
         Self::OtherCrafts,
+        Self::BundledSkills,
         Self::ProjectDocs,
     ];
 
@@ -41,6 +43,7 @@ impl HelpCenterTab {
             Self::Pitfalls => "Pitfalls & Safety",
             Self::Planned => "Planned Extensions",
             Self::OtherCrafts => "Other Crafts",
+            Self::BundledSkills => "Bundled Skills",
             Self::ProjectDocs => "Project Files & Docs",
         }
     }
@@ -54,7 +57,7 @@ impl HelpCenterTab {
             Self::Pitfalls => Some("Common Pitfalls & Safety"),
             Self::Planned => Some("Planned Extensions"),
             Self::OtherCrafts => Some("Other Crafts"),
-            Self::ProjectDocs => None,
+            Self::BundledSkills | Self::ProjectDocs => None,
         }
     }
 }
@@ -132,6 +135,21 @@ pub(super) fn draw_help_center_body(
         }
     });
     ui.separator();
+
+    if *active_tab == HelpCenterTab::BundledSkills {
+        egui::ScrollArea::vertical()
+            .id_salt("help_bundled_skills_scroll")
+            .show(ui, |ui| {
+                for skill in sdrcraft_core::skills::SKILLS {
+                    ui.heading(skill.name);
+                    ui.small(format!("URI: {}", skill.uri));
+                    ui.add_space(4.0);
+                    render_markdown_prose(ui, skill.content);
+                    ui.separator();
+                }
+            });
+        return;
+    }
 
     if *active_tab == HelpCenterTab::ProjectDocs {
         ui.horizontal_wrapped(|ui| {

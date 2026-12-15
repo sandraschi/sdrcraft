@@ -481,7 +481,12 @@ impl SdrApp {
                         sdrcraft_core::llm::Provider::Anthropic => "anthropic",
                         sdrcraft_core::llm::Provider::Custom => "custom",
                     };
-                    let msgs = vec![sdrcraft_core::llm::ChatMessage::user(prompt)];
+                    let live_status = dispatch(Command::DeviceStatus).await;
+                    let preprompt = sdrcraft_core::skills::build_chat_preprompt(&live_status);
+                    let msgs = vec![
+                        sdrcraft_core::llm::ChatMessage::system(preprompt),
+                        sdrcraft_core::llm::ChatMessage::user(prompt),
+                    ];
                     match sdrcraft_core::llm::chat(
                         Some(kind.to_string()),
                         Some(spec.base.clone()),
