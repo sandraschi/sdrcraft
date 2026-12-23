@@ -310,7 +310,7 @@ async fn legacy_dispatch(group: &str, args: &Value) -> Value {
 }
 
 /// Single ArtCraft dispatch table (dotted names only), shared by direct
-/// calls and the legacy rewrite above — one table, no drift.
+/// calls and the legacy rewrite above - one table, no drift.
 async fn dispatch_named(name: &str, args: &Value) -> Value {
     let ok = |payload: Value| {
         let text =

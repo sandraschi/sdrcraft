@@ -3,7 +3,7 @@
 //! MCP `2026-07-28` stdio server over [`sdrcraft_core::dispatch`].
 //!
 //! Tool naming (contract §8 + `docs/CONVERSION_DOSSIER.md` §3): every
-//! operation is reachable three ways — dotted ArtCraft (`sdr.list_devices`),
+//! operation is reachable three ways - dotted ArtCraft (`sdr.list_devices`),
 //! underscore ArtCraft (`sdr_list_devices`), and the legacy Python
 //! portmanteau (`sdr_device` with `operation="list"`). Existing skills and
 //! IDE configs keep working with zero edits.
