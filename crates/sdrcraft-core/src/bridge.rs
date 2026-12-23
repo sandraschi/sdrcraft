@@ -1,12 +1,12 @@
 //! Fleet cross-connect client: this Rust app talks to its Python siblings
-//! over their localhost HTTP surfaces. NO new bridge server — the fleet
+//! over their localhost HTTP surfaces. NO new bridge server - the fleet
 //! already runs the servers (aiwatcher, speech-mcp, robofang); this module
 //! is the Rust-native caller with typed errors and one shared client.
 //!
 //! Answer to "do we need a new Rust crossconnect bridge": no. A bridge
 //! *server* would duplicate running infrastructure; a thin *client* module
 //! is the whole need. If a future repo needs Rust-to-Rust service calls,
-//! revisit — until then, HTTP POSTs carry every story:
+//! revisit - until then, HTTP POSTs carry every story:
 //! house events → aiwatcher feed, spoken announcements → speech-mcp,
 //! anything else → generic webhook (robofang, ntfy, user scripts).
 use crate::creds::{classify_vendor_error, with_timeout_secs};
@@ -98,7 +98,7 @@ pub async fn speak(
     }
     if text.chars().count() > 1000 {
         return Err(DeviceError::InvalidInput(
-            "speech text over 1000 chars — split it".to_string(),
+            "speech text over 1000 chars - split it".to_string(),
         ));
     }
     let base = base_url("speech", base);
@@ -118,7 +118,7 @@ pub async fn speak(
 }
 
 /// Generic webhook POST {title, summary, source} to any URL (robofang,
-/// ntfy, user scripts). Only http(s) targets — no file/odd schemes.
+/// ntfy, user scripts). Only http(s) targets - no file/odd schemes.
 pub async fn webhook(
     url: &str,
     title: &str,

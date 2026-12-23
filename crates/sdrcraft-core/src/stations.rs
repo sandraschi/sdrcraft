@@ -1,7 +1,7 @@
 //! Seeded frequency database: the 11 legacy stations (LW/MW/SW/VHF) with
 //! program schedules, ported 1:1 from `frequency_db.py`.
 //!
-//! Pure data + pure queries — no I/O, no clock inside the query core
+//! Pure data + pure queries - no I/O, no clock inside the query core
 //! (`current_program_at` takes weekday/minutes so tests are deterministic;
 //! `current_program_now` reads `chrono::Local` like `datetime.now()` did).
 

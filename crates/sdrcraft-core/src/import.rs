@@ -88,7 +88,7 @@ pub fn expand_vars(input: &str) -> String {
                 out.push_str(&std::env::var(body.as_str()).unwrap_or_default());
             }
         } else {
-            // $VAR — alnum + underscore name
+            // $VAR - alnum + underscore name
             let start = i;
             while i < chars.len() && (chars[i].is_alphanumeric() || chars[i] == '_') {
                 i += 1;
@@ -171,7 +171,7 @@ fn env_non_empty(name: &str) -> Option<String> {
 }
 
 /// Secret lookup for the kernel (`llm.rs`): process env, then legacy file.
-/// Values are never logged — only presence/absence leaves this module.
+/// Values are never logged - only presence/absence leaves this module.
 pub fn fleet_secret(name: &str) -> Option<String> {
     env_non_empty(name).or_else(|| imported(name))
 }

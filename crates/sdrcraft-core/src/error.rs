@@ -14,7 +14,7 @@ pub enum DeviceError {
     /// Caller-supplied argument failed validation (hostile input fence).
     InvalidInput(String),
     /// Credentials missing or rejected (account login, API key, token).
-    /// Never carries secret values — only what is missing and where to set it.
+    /// Never carries secret values - only what is missing and where to set it.
     Auth(String),
     /// Reachable device this driver cannot speak to (wrong generation, model).
     Unsupported(String),

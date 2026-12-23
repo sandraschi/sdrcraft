@@ -4,7 +4,7 @@
 //! Phase-2: full 1:1 operation table from `docs/CONVERSION_DOSSIER.md` §3.
 //! Device/spectrum/stations/online/gnuradio are real; direct-USB capture,
 //! WebSocket streaming and audio relay are typed `Unsupported` with the
-//! Phase-3 crate named (no silent stubs — the error says what and when).
+//! Phase-3 crate named (no silent stubs - the error says what and when).
 
 pub mod audio;
 pub mod bookmarks;

@@ -61,7 +61,7 @@ fn u32_field(entry: &Value, key: &str) -> u32 {
 
 /// Parse one radio-browser entry. `tags` arrives as a comma string upstream
 /// (or, defensively, a JSON list); malformed entries are skipped by the
-/// caller — mirrors the legacy `try/except: continue`.
+/// caller - mirrors the legacy `try/except: continue`.
 pub fn parse_station(entry: &Value) -> Option<OnlineStation> {
     if !entry.is_object() {
         return None;
@@ -254,7 +254,7 @@ pub async fn search_radio_browser(
     let text = match get_text(&path, &[]).await {
         Ok(text) => text,
         Err(_) => {
-            // Stale fallback, even expired — offline use beats empty use.
+            // Stale fallback, even expired - offline use beats empty use.
             let guard = radio_cache().lock().map_err(|_| {
                 DeviceError::Protocol("online radio cache lock poisoned".to_string())
             })?;
@@ -332,7 +332,7 @@ pub async fn get_signal_info(name: &str) -> Result<Option<SignalInfo>, DeviceErr
     Ok(info)
 }
 
-/// Pure MediaWiki `list=search` parser — fixture-testable without network.
+/// Pure MediaWiki `list=search` parser - fixture-testable without network.
 pub fn parse_signal_info(text: &str, fallback_name: &str) -> Option<SignalInfo> {
     let data: Value = serde_json::from_str(text).ok()?;
     let top = data.get("query")?.get("search")?.as_array()?.first()?;

@@ -2,7 +2,7 @@
 //!
 //! Fleet-imported devices live in the Python checkout (source of truth);
 //! THIS registry holds what the operator adopted or typed by hand. Stored
-//! as plain JSON next to `ui.json` (IPs and labels only — secrets stay in
+//! as plain JSON next to `ui.json` (IPs and labels only - secrets stay in
 //! the OS vault, never here). Corrupt file → empty registry, never a crash.
 #![deny(clippy::unwrap_used)]
 #![deny(clippy::expect_used)]
@@ -97,7 +97,7 @@ mod tests {
 
     #[test]
     fn corrupt_file_is_empty_registry() {
-        // save() to a bogus LOCALAPPDATA would touch the real machine —
+        // save() to a bogus LOCALAPPDATA would touch the real machine -
         // instead assert the deserializer's fallback directly.
         let registry: Registry = serde_json::from_str("not json{{").unwrap_or_default();
         assert!(registry.devices.is_empty());

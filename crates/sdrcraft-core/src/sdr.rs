@@ -174,7 +174,7 @@ pub async fn effective_mock(setting: MockSetting, cfg: &LegacyConfig) -> bool {
     }
 }
 
-/// TCP reachability probe for the `rtl_tcp` IQ stream (connect only —
+/// TCP reachability probe for the `rtl_tcp` IQ stream (connect only -
 /// full IQ framing lands with the Phase-3 streaming work).
 pub async fn rtl_tcp_probe(host: &str, port: u16) -> bool {
     let target = format!("{}:{}", host.trim(), port);
@@ -345,7 +345,7 @@ impl MockIq {
         x.wrapping_mul(0x2545F4914F6CDD1D)
     }
 
-    /// Uniform in (0, 1] — never zero, so `ln` below cannot diverge.
+    /// Uniform in (0, 1] - never zero, so `ln` below cannot diverge.
     fn next_unit_open(&mut self) -> f64 {
         ((self.next_u64() >> 11) + 1) as f64 / 9007199254740992.0
     }
@@ -484,7 +484,7 @@ impl GnuradioCfg {
     }
 }
 
-/// Async sidecar client — verbatim `GnuradioClient` shapes
+/// Async sidecar client - verbatim `GnuradioClient` shapes
 /// (`GET /health|/status|/devices`, `POST /demod/start|/demod/stop`).
 pub struct GnuradioClient {
     base_url: String,

@@ -3,7 +3,7 @@
 //! Joe Schmoe rule: passwords must survive restarts WITHOUT living in
 //! files. `ui.json` holds config; this vault holds the 8 secrets. Reads
 //! fail soft (session-only mode + a note) when the vault is unavailable
-//! (headless CI, locked keychains) — never a crash, never a log line.
+//! (headless CI, locked keychains) - never a crash, never a log line.
 #![deny(clippy::unwrap_used)]
 #![deny(clippy::expect_used)]
 #![deny(clippy::panic)]
@@ -12,7 +12,7 @@
 
 pub const SERVICE: &str = "sdrcraft-mcp";
 
-/// Secret slots. Names are stable — renaming orphans stored credentials.
+/// Secret slots. Names are stable - renaming orphans stored credentials.
 /// SDR keeps exactly one slot (no device passwords exist in this repo).
 pub const LLM_API_KEY: &str = "llm-api-key";
 

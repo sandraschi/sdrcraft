@@ -1,10 +1,10 @@
 //! LLM chat for the dashboard: Ollama, LM Studio, and clouds over one API.
 //!
 //! One code path serves Ollama (`:11434`), LM Studio (`:1234`), and every
-//! OpenAI-compatible cloud (`POST {base}/chat/completions`) — they all speak
+//! OpenAI-compatible cloud (`POST {base}/chat/completions`) - they all speak
 //! the same shape. Anthropic rides a second, native path (`/v1/messages`,
 //! `x-api-key`). Non-streaming responses only (robust first; SSE later).
-//! Provider/base/model persist in the UI; API keys never persist — explicit
+//! Provider/base/model persist in the UI; API keys never persist - explicit
 //! arg → `LLM_API_KEY` → `OPENAI_API_KEY`/`ANTHROPIC_API_KEY` per kind.
 use crate::creds::{classify_vendor_error, with_timeout_secs};
 use crate::error::DeviceError;
@@ -45,7 +45,7 @@ impl Provider {
     }
 
     pub fn default_model(&self) -> &'static str {
-        // gemma4:12b: blueprint-copy default per the repconv canon — fits the
+        // gemma4:12b: blueprint-copy default per the repconv canon - fits the
         // 24 GB VRAM budget alongside residents with zero scrubbing. Override
         // per machine via the Chat page model field or LLM_MODEL env.
         match self {
@@ -282,7 +282,7 @@ pub async fn models(
     let resolved = resolve(provider, base_url, Some("list".to_string()), api_key)?;
     if resolved.kind == Provider::Anthropic {
         return Err(DeviceError::Unsupported(
-            "llm: Anthropic has no list-models endpoint — type the model id".to_string(),
+            "llm: Anthropic has no list-models endpoint - type the model id".to_string(),
         ));
     }
     let http = http_client()?;
@@ -368,7 +368,7 @@ mod tests {
             Some("gpt-4o-mini".to_string()),
             None,
         );
-        // Passes only when a real key sits in env (fleet machine with one) —
+        // Passes only when a real key sits in env (fleet machine with one) -
         // either outcome is a valid typed answer, never a panic.
         if std::env::var("OPENAI_API_KEY").is_err() && std::env::var("LLM_API_KEY").is_err() {
             assert!(matches!(result, Err(DeviceError::Auth(_))));
