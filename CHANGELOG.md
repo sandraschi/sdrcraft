@@ -1,5 +1,17 @@
 # CHANGELOG - sdrcraft
 
+## v0.3.1 - 2026-12-24 - Live CW Decode, SigMF Replay, RSP1B Hardware Controls, Bookmarks, Skins & Bundled Skills
+
+- **Live Off-Air Morse (CW) Decoder**: Added `decode_morse_pcm` (10 ms sliding Goertzel tone-energy detector + adaptive threshold over the live PCM tap) and `sdr.decode_live`, plus a **Decode Live CW** button on the Listen page.
+- **SigMF Recordings Browser & Replay**: Added `sdr.list_recordings` and `sdr.load_sigmf` with a **Recordings** browser below the Panadapter and one-click **Load in Panadapter** for `.sigmf-meta` captures.
+- **RSP1B Hardware Wire Controls**: Wired `CMD_BW` (`4`), `CMD_RF_NOTCH` (`5`), `CMD_DAB_NOTCH` (`6`), and `CMD_BIAS_T` (`7`) over `rsp_tcp` port `1235` into `sdrcraft-rsp` using verified SDRplay API v3 update flags (`sdr.rsp_controls`), surfaced in the Panadapter strip when RSP1B is active.
+- **Frequency Memory Bank & CSV Export**: Added persistent `bookmarks.json` (`sdr.bookmarks_list`, `sdr.bookmark_add`, `sdr.bookmark_delete`, `sdr.bookmarks_export`), spectrum frequency-axis bookmark flags, one-click tune + mode recall, and RFC-4180 CSV export.
+- **Panadapter Visuals, Skins & Onboarding**: Added bloom/glow FFT trace + two-tier gradient fill, synchronized `1x`/`2x`/`4x`/`8x` span zoom, vertical waterfall dB colorbar legend, analog-style S-Meter scale ticks (`S1..+40`), live Audio **AF VU** meter + software volume/mute, Smart Band Scanner presets + clickable peaks, 4 selectable Radio Skins (**Obsidian Cyan**, **Amber Rig**, **Phosphor Night**, **Crisp Light**), and a dismissible Welcome onboarding card.
+- **Craft README Stack & Bundled Skills**: Added `docs/PRD.md`, `llms.txt`, `INSTALL.md`, `docs/TROUBLESHOOTING.md`, bundled `skills/sdrcraft-workflow/SKILL.md` + `skills/sdrcraft-hardware/SKILL.md` served via MCP `resources/list` + `resources/read` (`skill://`) and `sdr.skill_read` (55 MCP tools total), Help Center **Bundled Skills** tab, `Ctrl+J` Chat hotkey, and skill-grounded Chat preprompt.
+- **MCP protocol negotiation**: `initialize` answers with the client's protocol version instead of always `2026-07-28`, so older MCP clients connect.
+- **Security**: `serde_json` updated to 1.0.157 (RUSTSEC-2026-0649, -0650, -0659).
+- **Verification**: `scripts/craft-floor.ps1` ok, `cargo run -p xtask -- ci` green (fmt, clippy, tests, assets, layers, wasm, deny), `95/95` workspace tests passing.
+
 ## v0.3.0 - 2026-12-15 - Craft Standards Conformance, Unified Panadapter UI, and Multi-Mode DSP
 
 - **Craft Standards & Modular Architecture (Phase A)**:

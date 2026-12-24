@@ -112,7 +112,8 @@ SDRCraft sits beside the other desktop craft apps (DJCraft, GisCraft, and the re
 
 ## Planned Extensions
 
-Tracked in [docs/TIERED_PLAN.md](docs/TIERED_PLAN.md) (as of 2026-12-15):
+Tracked in [docs/TIERED_PLAN.md](docs/TIERED_PLAN.md) (as of 2026-12-24):
 
 - **Shipped in v0.3.0**: Craft quality gates (6/6), modular app split, 8-menu Craft bar + 10-item Help Center, upstream `craft-i18n`, Unified Panadapter + GPU Waterfall + VFO + S-Meter, multi-mode DSP (WFM/NFM/AM/USB/LSB/CW, squelch, AGC), and WAV + SigMF snapshot recording.
-- **Next**: Live off-air audio decode feed into Morse/RTTY/APRS, offline SigMF IQ file playback in the panadapter, smart band scanner UI, RSP1B notch/Bias-T toggles, and direct USB RTL-SDR (`rusb`).
+- **Shipped in v0.3.1**: Live off-air Morse (CW) decode, SigMF IQ file playback in the panadapter, band scanner presets, RSP1B notch/Bias-T/bandwidth controls, frequency memory bank with CSV export, and four radio skins.
+- **Next**: Live off-air audio decode feed into RTTY/APRS and direct USB RTL-SDR (`rusb`).

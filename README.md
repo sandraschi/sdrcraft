@@ -8,10 +8,10 @@ Receive-only desktop radio workstation in pure Rust (`sdrcraft-core`, `sdrcraft-
 
 | Area | Status | Notes |
 |---|---|---|
-| Core command bus (`sdrcraft-core`) | Implemented | 38 `Command` variants, typed errors, zero panics (`#![forbid(unsafe_code)]`) |
-| CLI + MCP stdio (`sdrcraft-mcp`) | Implemented | 46 MCP tools (ArtCraft + legacy portmanteau aliases) + `commands --json/--markdown` |
-| Desktop UI (`sdrcraft-app`) | Implemented | Modular `eframe 0.37` app, Craft 8-menu bar, 10-item Help Center, dark/light themes, `craft-i18n` (`en`/`de`) |
-| Unified Panadapter + GPU Waterfall | Implemented | Segmented VFO, live S-Meter, Peak Hold, Band-Plan ribbons, passband bracket, Turbo/Viridis/Inferno/SDR Classic GPU waterfall |
+| Core command bus (`sdrcraft-core`) | Implemented | 49 `Command` variants, typed errors, zero panics (`#![forbid(unsafe_code)]`) |
+| CLI + MCP stdio (`sdrcraft-mcp`) | Implemented | 55 MCP tools + `skill://` resources + `commands --json/--markdown` |
+| Desktop UI (`sdrcraft-app`) | Implemented | Modular `eframe 0.37` app, Craft 8-menu bar, 11-item Help Center, 4 Radio Skins, `craft-i18n` (`en`/`de`) |
+| Unified Panadapter + GPU Waterfall | Implemented | Segmented VFO, S-Meter (`S1..+40`), AF VU meter, bloom FFT, `1x-8x` zoom, dB colorbar, Peak Hold, Band-Plan, Memory Bank |
 | Multi-Mode DSP (`dsp.rs` + `audio.rs`) | Implemented | Pure-Rust WFM (de-emphasis), NFM, AM (DC-blocked), USB, LSB, CW (BFO), Squelch, AGC, `cpal` audio relay |
 | WAV & SigMF Recording (`recorder.rs`) | Implemented | 16-bit PCM WAV + SigMF (`cf32_le` `.sigmf-meta`/`.sigmf-data`) snapshots |
 | `rtl_tcp` & RSP1B (`sdrcraft-rsp`) | Implemented | `RTL0` u8 IQ streaming (`:1234`) + SDRplay RSP1B 16-bit IQ helper (`:1235`, 1 kHz-2 GHz) |
@@ -48,7 +48,7 @@ sdrcraft/
 
 ```powershell
 cargo run -p sdrcraft-mcp -- status          # liveness, JSON on stdout
-cargo run -p sdrcraft-mcp -- commands --json # canonical 46-tool command catalog
+cargo run -p sdrcraft-mcp -- commands --json # canonical 55-tool command catalog
 cargo run -p sdrcraft-mcp -- mcp-stdio       # MCP server (pipe JSON-RPC)
 cargo run -p sdrcraft-app -- --smoke         # headless state boot, exit 0
 cargo run -p xtask -- ci                     # fmt, clippy, test, assets, layers, wasm, deny
