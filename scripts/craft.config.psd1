@@ -13,6 +13,8 @@
     McpBin      = 'sdrcraft-mcp'
     McpArgs     = @('mcp-stdio')
     McpSmoke    = @()
+    # The app starts this helper from its own folder (Use RSP1B).
+    ExtraBins   = @('sdrcraft-app:sdrcraft-rsp')
     Installer   = $true
     Mcpb        = $false
     Floor       = $true
