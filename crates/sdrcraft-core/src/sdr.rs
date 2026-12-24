@@ -170,17 +170,46 @@ pub async fn effective_mock(setting: MockSetting, cfg: &LegacyConfig) -> bool {
     match setting {
         MockSetting::Enabled => true,
         MockSetting::Disabled => false,
-        MockSetting::Auto => !rtl_tcp_probe(&cfg.rtl_host, cfg.rtl_port).await,
+        MockSetting::Auto => !rtl_tcp_probe_cached(&cfg.rtl_host, cfg.rtl_port).await,
     }
 }
 
-/// TCP reachability probe for the `rtl_tcp` IQ stream (connect only -
-/// full IQ framing lands with the Phase-3 streaming work).
-pub async fn rtl_tcp_probe(host: &str, port: u16) -> bool {
+/// How long an `Auto` probe answer is reused. A live sweep asks four times a
+/// second, and a silent non-radio listener costs a full probe timeout.
+const PROBE_TTL: Duration = Duration::from_secs(10);
+type ProbeAnswer = (String, std::time::Instant, bool);
+static LAST_PROBE: Mutex<Option<ProbeAnswer>> = Mutex::new(None);
+
+async fn rtl_tcp_probe_cached(host: &str, port: u16) -> bool {
     let target = format!("{}:{}", host.trim(), port);
-    with_timeout_secs("rtl_tcp.probe", 5, tokio::net::TcpStream::connect(target))
-        .await
-        .is_ok_and(|r| r.is_ok())
+    if let Ok(last) = LAST_PROBE.lock() {
+        if let Some((seen, at, live)) = last.as_ref() {
+            if *seen == target && at.elapsed() < PROBE_TTL {
+                return *live;
+            }
+        }
+    }
+    let live = rtl_tcp_probe(host, port).await;
+    if let Ok(mut last) = LAST_PROBE.lock() {
+        *last = Some((target, std::time::Instant::now(), live));
+    }
+    live
+}
+
+/// Is an `rtl_tcp` server listening? An open port is not enough: 1234 is also
+/// the default port of LM Studio and others. A real server sends its `RTL0`
+/// magic as soon as a client connects.
+pub async fn rtl_tcp_probe(host: &str, port: u16) -> bool {
+    use tokio::io::AsyncReadExt as _;
+    let target = format!("{}:{}", host.trim(), port);
+    let Ok(Ok(mut stream)) =
+        with_timeout_secs("rtl_tcp.probe", 5, tokio::net::TcpStream::connect(target)).await
+    else {
+        return false;
+    };
+    let mut magic = [0u8; 4];
+    let read = with_timeout_secs("rtl_tcp.probe_magic", 2, stream.read_exact(&mut magic)).await;
+    matches!(read, Ok(Ok(_))) && &magic == crate::rtl_tcp::RTL0_MAGIC
 }
 
 /// Longwave preset keys, verbatim (`LONGWAVE_PRESETS` + handler notes).
@@ -382,6 +411,8 @@ impl MockIq {
 /// 2048-pt Hamming-windowed power spectrum using `rustfft`, matching `processor.py`:
 /// most-recent window, FFT, `fftshift`, `20*log10(|x|+1e-12)`, centered
 /// frequency axis. Short input yields empty vectors like the legacy guard.
+/// Unlike the legacy code the result is divided by the window sum, so a
+/// full-scale tone reads 0 dBFS (it read +61 dB before).
 pub fn compute_spectrum(samples: &[(f64, f64)], sample_rate: f64) -> (Vec<f64>, Vec<f64>) {
     if samples.len() < FFT_SIZE || !sample_rate.is_finite() || sample_rate <= 0.0 {
         return (Vec::new(), Vec::new());
@@ -400,11 +431,14 @@ pub fn compute_spectrum(samples: &[(f64, f64)], sample_rate: f64) -> (Vec<f64>, 
     let fft = planner.plan_fft_forward(FFT_SIZE);
     fft.process(&mut buffer);
 
-    // fftshift + dB.
+    // fftshift + dB, scaled by the window's coherent gain.
+    let window_sum: f64 = (0..FFT_SIZE)
+        .map(|j| 0.54 - 0.46 * (2.0 * std::f64::consts::PI * j as f64 / FFT_SIZE as f64).cos())
+        .sum();
     let mut power = vec![0.0f64; FFT_SIZE];
     for (i, c) in buffer.iter().enumerate() {
         let shifted = (i + FFT_SIZE / 2) % FFT_SIZE;
-        power[shifted] = 20.0 * (c.norm() + 1e-12).log10();
+        power[shifted] = 20.0 * (c.norm() / window_sum + 1e-12).log10();
     }
     let step = sample_rate / FFT_SIZE as f64;
     let freqs: Vec<f64> = (0..FFT_SIZE)
@@ -645,7 +679,14 @@ fn poisoned(what: &str) -> DeviceError {
 
 pub fn device() -> Result<MutexGuard<'static, DeviceState>, DeviceError> {
     DEVICE
-        .get_or_init(|| Mutex::new(DeviceState::default()))
+        .get_or_init(|| {
+            Mutex::new(DeviceState {
+                // SDR_MCP_MOCK is the startup default for every reader, not
+                // only for the device list.
+                mock: LegacyConfig::resolve().mock,
+                ..DeviceState::default()
+            })
+        })
         .lock()
         .map_err(|_| poisoned("device"))
 }
@@ -748,6 +789,46 @@ mod tests {
             (peak_hz - 200_000.0).abs() < 5_000.0,
             "peak at {peak_hz} Hz, expected ~200 kHz demo tone"
         );
+    }
+
+    #[test]
+    fn full_scale_tone_reads_zero_dbfs() {
+        // Exactly on bin 100, so no scalloping loss.
+        let samples: Vec<(f64, f64)> = (0..FFT_SIZE)
+            .map(|k| {
+                let p = 2.0 * std::f64::consts::PI * 100.0 * k as f64 / FFT_SIZE as f64;
+                (p.cos(), p.sin())
+            })
+            .collect();
+        let (_, power) = compute_spectrum(&samples, DEFAULT_SAMPLE_RATE);
+        let peak = power.iter().fold(f64::NEG_INFINITY, |a, b| a.max(*b));
+        assert!(peak.abs() < 0.01, "peak {peak}");
+    }
+
+    #[tokio::test]
+    async fn probe_wants_the_rtl0_magic_not_just_an_open_port() {
+        use tokio::io::AsyncWriteExt as _;
+        for (greeting, live) in [
+            (&b"RTL0\x00\x00\x00\x05\x00\x00\x00\x1d"[..], true),
+            (&b"HTTP/1.1 400 Bad Request\r\n"[..], false),
+            (&b""[..], false),
+        ] {
+            let Ok(listener) = tokio::net::TcpListener::bind("127.0.0.1:0").await else {
+                return;
+            };
+            let Ok(addr) = listener.local_addr() else {
+                return;
+            };
+            let server = tokio::spawn(async move {
+                if let Ok((mut sock, _)) = listener.accept().await {
+                    let _ = sock.write_all(greeting).await;
+                    // An empty greeting stays silent, like an HTTP server.
+                    tokio::time::sleep(Duration::from_secs(3)).await;
+                }
+            });
+            assert_eq!(rtl_tcp_probe("127.0.0.1", addr.port()).await, live);
+            server.abort();
+        }
     }
 
     #[test]

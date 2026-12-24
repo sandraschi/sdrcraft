@@ -3,7 +3,7 @@
 > **Disclaimer:** SDRCraft is a receive-only radio workstation for lawful monitoring of broadcast, amateur, aviation, maritime, ISM, and utility signals. It is not for piracy, DRM breaking, decrypting encrypted services (such as police TETRA, pay TV, or private encrypted meshes), or metadata from grey sources. No transmit path exists in this binary.
 
 **Last Updated:** 2026-12-24
-**Current Version:** `v0.3.1` (`main`)
+**Current Version:** `v0.3.2` (`main`)
 
 ---
 

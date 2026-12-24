@@ -173,6 +173,18 @@ pub(super) fn update_peak_hold(peak_hold: &mut Vec<f64>, power: &[f64]) {
     }
 }
 
+/// Strongest value in the `step` bins from `i`. Drawing every n-th bin instead
+/// dropped any carrier narrower than the step.
+pub(super) fn bin_peak(power: &[f64], i: usize, step: usize) -> f64 {
+    let end = (i + step.max(1)).min(power.len());
+    power
+        .get(i..end)
+        .unwrap_or_default()
+        .iter()
+        .copied()
+        .fold(f64::NEG_INFINITY, f64::max)
+}
+
 /// Estimate noise floor as the median dBFS of the current spectrum.
 pub(super) fn estimate_noise_floor(power: &[f64]) -> f64 {
     if power.is_empty() {
@@ -666,7 +678,7 @@ pub(super) fn draw_panadapter(
         for i in (i_start..=i_end).step_by(step) {
             let frac = (i - i_start) as f32 / (i_end - i_start) as f32;
             let x = plot.left() + frac * plot.width();
-            pts.push(egui::pos2(x, y_of(power[i])));
+            pts.push(egui::pos2(x, y_of(bin_peak(power, i, step))));
         }
         // Two-tier vertical gradient fill under spectrum trace
         for seg in pts.windows(2) {
@@ -708,7 +720,7 @@ pub(super) fn draw_panadapter(
             for i in (i_start..=i_end).step_by(step) {
                 let frac = (i - i_start) as f32 / (i_end - i_start) as f32;
                 let x = plot.left() + frac * plot.width();
-                ph_pts.push(egui::pos2(x, y_of(peak_hold[i])));
+                ph_pts.push(egui::pos2(x, y_of(bin_peak(peak_hold, i, step))));
             }
             p.add(egui::Shape::line(
                 ph_pts,
@@ -892,5 +904,11 @@ mod tests {
     #[test]
     fn noise_floor_is_median() {
         assert!((estimate_noise_floor(&[-90.0, -85.0, -20.0]) - (-85.0)).abs() < 1e-6);
+        // A one-bin carrier between two drawn points stays visible.
+        let mut power = vec![-70.0; 16];
+        power[5] = -10.0;
+        assert_eq!(bin_peak(&power, 4, 4), -10.0);
+        assert_eq!(bin_peak(&power, 8, 4), -70.0);
+        assert_eq!(bin_peak(&power, 14, 4), -70.0);
     }
 }

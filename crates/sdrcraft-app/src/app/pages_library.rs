@@ -169,9 +169,11 @@ impl SdrApp {
                         }
                         if ui.button(self.tr("ui.tools.mock_on")).clicked() {
                             self.spawn_mock(Some(true));
+                            self.spawn_devices();
                         }
                         if ui.button(self.tr("ui.tools.mock_off")).clicked() {
                             self.spawn_mock(Some(false));
+                            self.spawn_devices();
                         }
                     });
                 });

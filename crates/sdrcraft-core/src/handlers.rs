@@ -159,7 +159,9 @@ pub(crate) async fn device_list() -> Value {
 }
 
 pub(crate) fn cfg_mock_setting() -> import::MockSetting {
-    import::LegacyConfig::resolve().mock
+    sdr::device()
+        .map(|d| d.mock)
+        .unwrap_or_else(|_| import::LegacyConfig::resolve().mock)
 }
 
 pub(crate) fn device_init(index: u32) -> Value {

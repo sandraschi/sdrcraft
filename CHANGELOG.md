@@ -1,5 +1,14 @@
 # CHANGELOG - sdrcraft
 
+## v0.3.2 - 2026-12-24 - Demo Mode, dBFS and RSP1B packaging fixes
+
+- **Demo Mode works with port 1234 in use**: SDRCraft took any program listening on port 1234 for a radio (LM Studio uses the same port) and then showed an empty spectrum. It now checks for the `RTL0` greeting a real `rtl_tcp` server sends.
+- **Demo / hardware switch**: "Use Demo Mode", "Try Hardware" and `SDR_MCP_MOCK` now apply to the spectrum, scanner and audio as well as the label.
+- **Correct dBFS**: Spectrum levels read 61 dB too high, which filled the display and pinned the S-Meter. A full-scale tone now reads 0 dBFS; `sdr.spectrum` and scan results change by the same amount.
+- **Narrow signals stay visible**: The trace and the waterfall draw the strongest value per pixel instead of every fourth or eighth one.
+- **RSP1B helper included**: The setup and the portable zip contain `sdrcraft-rsp.exe`, and the setup asks you to close a running SDRCraft first.
+- **Errors are shown**: A failed spectrum request appears in the status line instead of nothing.
+
 ## v0.3.1 - 2026-12-24 - Live CW Decode, SigMF Replay, RSP1B Hardware Controls, Bookmarks, Skins & Bundled Skills
 
 - **Live Off-Air Morse (CW) Decoder**: Added `decode_morse_pcm` (10 ms sliding Goertzel tone-energy detector + adaptive threshold over the live PCM tap) and `sdr.decode_live`, plus a **Decode Live CW** button on the Listen page.

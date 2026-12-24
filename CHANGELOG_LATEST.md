@@ -1,6 +1,15 @@
-# SDRCraft v0.3.1
+# SDRCraft v0.3.2
 
-Changes since v0.3.0:
+Fixes since v0.3.1:
+
+- **Demo Mode works with port 1234 in use**: SDRCraft took any program listening on port 1234 for a radio (LM Studio uses the same port) and then showed an empty spectrum. It now checks for the `RTL0` greeting a real `rtl_tcp` server sends.
+- **Demo / hardware switch**: "Use Demo Mode", "Try Hardware" and `SDR_MCP_MOCK` now apply to the spectrum, scanner and audio as well as the label.
+- **Correct dBFS**: Spectrum levels read 61 dB too high, which filled the display and pinned the S-Meter. A full-scale tone now reads 0 dBFS; `sdr.spectrum` and scan results change by the same amount.
+- **Narrow signals stay visible**: The trace and the waterfall draw the strongest value per pixel instead of every fourth or eighth one.
+- **RSP1B helper included**: The setup and the portable zip contain `sdrcraft-rsp.exe`, and the setup asks you to close a running SDRCraft first.
+- **Errors are shown**: A failed spectrum request appears in the status line instead of nothing.
+
+## New in v0.3.1 (same day)
 
 - **Panadapter Visual Polish & Span Zoom**: Bloom/glow FFT trace with two-tier vertical gradient fill, synchronized `1x`/`2x`/`4x`/`8x` span zoom (FFT + GPU waterfall), vertical waterfall dB colorbar legend, analog-style S-Meter scale ticks (`S1..+40`), and a live **AF VU** audio meter with software volume & mute.
 - **4 Selectable Radio Skins**: Switch between **Obsidian Cyan (Dark)**, **Amber Rig (Vintage Dark)**, **Phosphor Night (Green)**, and **Crisp Light** under `View -> Interface Theme`.
@@ -16,7 +25,7 @@ Changes since v0.3.0:
 
 ## Install
 
-Download the per-user `sdrcraft-0.3.1-setup.exe` (no admin rights, adds a
+Download the per-user `sdrcraft-0.3.2-setup.exe` (no admin rights, adds a
 Start Menu entry and an uninstaller), the portable zip, or the plain `.exe`
 files below (`sdrcraft.exe`, `sdrcraft-mcp.exe`, `sdrcraft-rsp.exe`).
 `SHA256SUMS.txt` lists the checksums. The owner's manual is attached as PDF

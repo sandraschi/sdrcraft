@@ -88,7 +88,10 @@ impl SdrApp {
                         Vec::new()
                     } else {
                         let step = (power.len() / 256).max(1);
-                        power.iter().step_by(step).map(|&db| db as f32).collect()
+                        (0..power.len())
+                            .step_by(step)
+                            .map(|i| panadapter::bin_peak(&power, i, step) as f32)
+                            .collect()
                     };
                     if !row.is_empty() {
                         self.waterfall_rows.push_back(row);
@@ -101,6 +104,9 @@ impl SdrApp {
                     self.spectrum_freqs = freqs;
                     self.spectrum_power = power;
                     self.note("spectrum refreshed");
+                }
+                Job::SpectrumError(err) => {
+                    self.note(format!("spectrum: {err}"));
                 }
                 Job::Stations(value) => {
                     self.stations_json = value.clone();
@@ -210,6 +216,9 @@ impl SdrApp {
     pub(super) fn spawn_spectrum(&mut self) {
         self.spawn(|| async {
             let value = dispatch(Command::SpectrumGet).await;
+            if let Some(err) = value.get("error").and_then(Value::as_str) {
+                return Job::SpectrumError(err.to_string());
+            }
             let freqs = value
                 .get("frequencies")
                 .and_then(Value::as_array)
@@ -276,6 +285,12 @@ impl SdrApp {
     }
 
     pub(super) fn spawn_mock(&mut self, enabled: Option<bool>) {
+        // Jobs run in parallel, so switching inside one let the device list and
+        // the spectrum read the old mode. A forced mode needs no probe.
+        if enabled.is_some() {
+            self.rt
+                .block_on(dispatch(Command::DeviceMockMode { enabled }));
+        }
         self.spawn(move || async move {
             Job::Status(dispatch(Command::DeviceMockMode { enabled }).await)
         });
