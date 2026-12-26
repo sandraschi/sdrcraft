@@ -1,5 +1,13 @@
 # SDRCraft
 
+**Listen to the radio spectrum on your PC.** Spectrum and waterfall display, FM, AM, SSB and CW, for RTL-SDR sticks (through `rtl_tcp`) and the SDRplay RSP1B. Receive only. A demo mode works without a radio.
+
+**[Download for Windows](https://github.com/sandraschi/sdrcraft/releases/latest)** (free, open source, no account; the `setup.exe` needs no admin rights)
+
+![SDRCraft spectrum page at 101.5 MHz: signal meter, band buttons, spectrum with four peaks and a waterfall below](docs/screenshots/01_main.png)
+
+*Demo mode, no radio attached.*
+
 > **Owner's Manual (Read on iPhone / Tablet / Desktop)**: Download the [**EPUB 3 e-book**](https://github.com/sandraschi/sdrcraft/releases/download/v0.3.2/sdrcraft-manual-v0.3.2.epub) (Apple Books, Kindle, Kobo, Calibre) or the [**Print-Ready A5 PDF**](https://github.com/sandraschi/sdrcraft/releases/download/v0.3.2/sdrcraft-manual-v0.3.2.pdf) ([source files](docs/booklet/)).
 
 Receive-only desktop radio workstation in pure Rust (`sdrcraft-core`, `sdrcraft-mcp`, `sdrcraft-app`). Replaces `rust-sdr-mcp` (which converted the Python `sdr-mcp` server). There is no path dependency on either source repo. The binary does not transmit.
