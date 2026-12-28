@@ -115,6 +115,8 @@ pub struct DspConfig {
     pub volume: f32,
     /// Mute audio output when `true`.
     pub muted: bool,
+    /// Software VFO frequency offset in Hz inside the visible IQ span (SDR++ style).
+    pub vfo_offset_hz: f64,
 }
 
 impl Default for DspConfig {
@@ -127,6 +129,7 @@ impl Default for DspConfig {
             cw_bfo_hz: 700.0,
             volume: 1.0,
             muted: false,
+            vfo_offset_hz: 0.0,
         }
     }
 }
@@ -142,6 +145,7 @@ impl DspConfig {
             "cw_bfo_hz": self.cw_bfo_hz,
             "volume": self.volume,
             "muted": self.muted,
+            "vfo_offset_hz": self.vfo_offset_hz,
         })
     }
 }
@@ -209,6 +213,109 @@ pub fn set_audio_gain(volume: Option<f32>, muted: Option<bool>) -> DspConfig {
     DspConfig::default()
 }
 
+/// Update the software VFO offset (Hz) inside the visible IQ passband.
+pub fn set_vfo_offset(offset_hz: f64) -> DspConfig {
+    if let Ok(mut guard) = DSP_CONFIG
+        .get_or_init(|| Mutex::new(DspConfig::default()))
+        .lock()
+    {
+        if offset_hz.is_finite() {
+            guard.vfo_offset_hz = offset_hz.clamp(-1_000_000.0, 1_000_000.0);
+        }
+        return *guard;
+    }
+    DspConfig::default()
+}
+
+// ---------------------------------------------------------------------------
+// Anti-aliasing FIR & frequency translation
+// ---------------------------------------------------------------------------
+
+/// Design a Hamming-windowed sinc low-pass FIR filter normalized to unit DC gain.
+pub fn design_lowpass_fir(taps: usize, cutoff_hz: f64, sample_rate_hz: f64) -> Vec<f64> {
+    let n = if taps.is_multiple_of(2) {
+        taps + 1
+    } else {
+        taps.max(3)
+    };
+    let fc = (cutoff_hz / sample_rate_hz.max(1.0)).clamp(0.001, 0.49);
+    let m = (n - 1) as f64 * 0.5;
+    let mut h = Vec::with_capacity(n);
+    let mut sum = 0.0f64;
+    for i in 0..n {
+        let k = i as f64 - m;
+        let sinc = if k.abs() < 1e-12 {
+            2.0 * fc
+        } else {
+            (TAU * fc * k).sin() / (std::f64::consts::PI * k)
+        };
+        let win = 0.54 - 0.46 * (TAU * i as f64 / (n - 1) as f64).cos();
+        let val = sinc * win;
+        sum += val;
+        h.push(val);
+    }
+    if sum.abs() > 1e-12 {
+        for v in &mut h {
+            *v /= sum;
+        }
+    }
+    h
+}
+
+/// Shift complex IQ by `-offset_hz` so a carrier at `+offset_hz` moves to DC.
+pub fn mix_iq_offset(
+    samples: &[(f64, f64)],
+    sample_rate_hz: f64,
+    offset_hz: f64,
+) -> Vec<(f64, f64)> {
+    if samples.is_empty() || sample_rate_hz <= 0.0 || offset_hz.abs() < 0.5 {
+        return samples.to_vec();
+    }
+    let omega = -TAU * offset_hz / sample_rate_hz;
+    samples
+        .iter()
+        .enumerate()
+        .map(|(n, &(i, q))| {
+            let (s, c) = (omega * n as f64).sin_cos();
+            (i * c - q * s, i * s + q * c)
+        })
+        .collect()
+}
+
+/// Apply a complex low-pass FIR and decimate by `factor` in one pass.
+pub fn decimate_iq_fir(
+    samples: &[(f64, f64)],
+    factor: usize,
+    cutoff_hz: f64,
+    sample_rate_hz: f64,
+    taps: usize,
+) -> Vec<(f64, f64)> {
+    if samples.is_empty() {
+        return Vec::new();
+    }
+    let f = factor.max(1);
+    let h = design_lowpass_fir(taps, cutoff_hz, sample_rate_hz);
+    let half = h.len() / 2;
+    let out_len = samples.len().div_ceil(f);
+    let mut out = Vec::with_capacity(out_len);
+    let n_in = samples.len();
+    for out_idx in 0..out_len {
+        let center = out_idx * f;
+        let mut acc_i = 0.0f64;
+        let mut acc_q = 0.0f64;
+        for (k, &coef) in h.iter().enumerate() {
+            let src = center as isize + k as isize - half as isize;
+            if src >= 0 && (src as usize) < n_in {
+                let (si, sq) = samples[src as usize];
+                acc_i += si * coef;
+                acc_q += sq * coef;
+            }
+        }
+        out.push((acc_i, acc_q));
+    }
+    out
+}
+
 // ---------------------------------------------------------------------------
 // Demodulators
 // ---------------------------------------------------------------------------
@@ -264,22 +371,34 @@ pub fn demod_am_dc_blocked(samples: &[(f64, f64)]) -> Vec<f32> {
     out
 }
 
-/// Single-sideband (USB or LSB) demodulator via quadrature frequency shift + LPF.
+/// True Weaver single-sideband (USB or LSB) demodulator with complex FIR
+/// opposite-sideband rejection.
+///
+/// 1. Shift desired sideband (`300..2700 Hz` for USB, `-2700..-300 Hz` for LSB)
+///    to DC (`[-1200..+1200 Hz]`).
+/// 2. Low-pass filter complex IQ at `1300 Hz` (63-tap Hamming sinc) to reject
+///    the opposite sideband.
+/// 3. Shift back by `+/-1500 Hz` and take the real part.
 pub fn demod_ssb(samples: &[(f64, f64)], sample_rate_hz: f64, upper: bool) -> Vec<f32> {
     if samples.is_empty() || sample_rate_hz <= 0.0 {
         return Vec::new();
     }
-    // Shift by 1.35 kHz center of 2.7 kHz voice passband so USB/LSB mirrors cleanly.
-    let shift_hz = if upper { 1_350.0 } else { -1_350.0 };
-    let omega = TAU * shift_hz / sample_rate_hz;
-    let mut out = Vec::with_capacity(samples.len());
-    for (n, &(i, q)) in samples.iter().enumerate() {
-        let ph = omega * n as f64;
-        let (s, c) = ph.sin_cos();
-        let audio = if upper { i * c - q * s } else { i * c + q * s };
-        out.push((audio as f32).clamp(-1.0, 1.0));
-    }
-    out
+    let center_shift = if upper { 1_500.0 } else { -1_500.0 };
+    // Step 1: center desired sideband at DC.
+    let shifted = mix_iq_offset(samples, sample_rate_hz, center_shift);
+    // Step 2: reject opposite sideband with 63-tap complex LPF at 1300 Hz.
+    let filtered = decimate_iq_fir(&shifted, 1, 1_300.0, sample_rate_hz, 63);
+    // Step 3: restore audio frequency and extract real component.
+    let omega = TAU * center_shift / sample_rate_hz;
+    filtered
+        .iter()
+        .enumerate()
+        .map(|(n, &(i, q))| {
+            let (s, c) = (omega * n as f64).sin_cos();
+            let audio = i * c - q * s;
+            (audio as f32).clamp(-1.0, 1.0)
+        })
+        .collect()
 }
 
 /// CW demodulator: mixes complex baseband with a BFO tone (`bfo_hz`, default 700 Hz).
@@ -339,7 +458,8 @@ pub fn decimate_mono(audio: &[f32], factor: usize) -> Vec<f32> {
         .collect()
 }
 
-/// Full DSP chain for one IQ block: squelch check -> demod -> decimate -> de-emphasis -> AGC.
+/// Full DSP chain for one IQ block:
+/// software VFO offset -> anti-aliasing FIR decimation -> squelch -> demod -> de-emphasis -> AGC -> volume/mute -> VU.
 pub fn process_iq_block(
     samples: &[(f64, f64)],
     iq_sample_rate_hz: f64,
@@ -349,25 +469,68 @@ pub fn process_iq_block(
     if samples.is_empty() {
         return Vec::new();
     }
-    let audio_rate = (iq_sample_rate_hz / decimation.max(1) as f64).max(1_000.0) as f32;
-    let block_db = iq_power_dbfs(samples);
-    if block_db < cfg.squelch_db {
-        let out_len = (samples.len() / decimation.max(1)).max(1);
-        return vec![0.0; out_len];
-    }
+    let dec = decimation.max(1);
+    let audio_rate_f64 = (iq_sample_rate_hz / dec as f64).max(1_000.0);
+    let audio_rate = audio_rate_f64 as f32;
 
-    let raw = match cfg.mode {
-        DemodMode::Wfm => demod_fm_scaled(samples, 1.0),
-        DemodMode::Nfm => demod_fm_scaled(samples, 3.5),
-        DemodMode::Am => demod_am_dc_blocked(samples),
-        DemodMode::Usb => demod_ssb(samples, iq_sample_rate_hz, true),
-        DemodMode::Lsb => demod_ssb(samples, iq_sample_rate_hz, false),
-        DemodMode::Cw => demod_cw(samples, iq_sample_rate_hz, cfg.cw_bfo_hz),
+    // 1. Software VFO frequency translation inside the visible IQ span.
+    let shifted = if cfg.vfo_offset_hz.abs() >= 0.5 {
+        mix_iq_offset(samples, iq_sample_rate_hz, cfg.vfo_offset_hz)
+    } else {
+        samples.to_vec()
     };
-    let mut audio = decimate_mono(&raw, decimation);
-    if cfg.mode == DemodMode::Wfm {
-        apply_deemphasis(&mut audio, audio_rate, cfg.deemphasis_us);
-    }
+
+    // 2. Anti-aliasing FIR decimation on complex IQ before narrowband demod.
+    // WFM needs ~100 kHz RF passband before polar discrimination; narrowband modes
+    // decimate cleanly to audio rate first so FIR + Weaver SSB run at audio rate.
+    let mut audio = match cfg.mode {
+        DemodMode::Wfm => {
+            let block_db = iq_power_dbfs(&shifted);
+            if block_db < cfg.squelch_db {
+                let out_len = (shifted.len() / dec).max(1);
+                let zeros = vec![0.0; out_len];
+                update_audio_vu(&zeros);
+                return zeros;
+            }
+            // Pre-filter to ~120 kHz if IQ rate is wide, then FM-discriminate and decimate.
+            let pre_dec = ((iq_sample_rate_hz / 240_000.0).floor() as usize).max(1);
+            let pre_iq = if pre_dec > 1 && pre_dec < dec {
+                decimate_iq_fir(&shifted, pre_dec, 100_000.0, iq_sample_rate_hz, 31)
+            } else {
+                shifted
+            };
+            let raw = demod_fm_scaled(&pre_iq, 1.0);
+            let rem_dec = (dec / pre_dec.min(dec)).max(1);
+            let mut mono = decimate_mono(&raw, rem_dec);
+            apply_deemphasis(&mut mono, audio_rate, cfg.deemphasis_us);
+            mono
+        }
+        DemodMode::Nfm | DemodMode::Am | DemodMode::Usb | DemodMode::Lsb | DemodMode::Cw => {
+            let cutoff = (cfg.mode.default_passband_khz() * 500.0)
+                .min(audio_rate_f64 * 0.42)
+                .max(400.0);
+            let bb = if dec > 1 {
+                decimate_iq_fir(&shifted, dec, cutoff, iq_sample_rate_hz, 31)
+            } else {
+                shifted
+            };
+            let block_db = iq_power_dbfs(&bb);
+            if block_db < cfg.squelch_db {
+                let zeros = vec![0.0; bb.len().max(1)];
+                update_audio_vu(&zeros);
+                return zeros;
+            }
+            match cfg.mode {
+                DemodMode::Nfm => demod_fm_scaled(&bb, 3.5),
+                DemodMode::Am => demod_am_dc_blocked(&bb),
+                DemodMode::Usb => demod_ssb(&bb, audio_rate_f64, true),
+                DemodMode::Lsb => demod_ssb(&bb, audio_rate_f64, false),
+                DemodMode::Cw => demod_cw(&bb, audio_rate_f64, cfg.cw_bfo_hz),
+                DemodMode::Wfm => Vec::new(),
+            }
+        }
+    };
+
     apply_agc(&mut audio, cfg.agc);
     if cfg.muted {
         audio.fill(0.0);
@@ -528,5 +691,45 @@ mod tests {
         let (sr, buf) = snapshot_live_pcm();
         assert_eq!(sr, 48_000);
         assert!(buf.len() >= 3);
+    }
+
+    #[test]
+    fn weaver_ssb_rejects_opposite_sideband() {
+        let sr = 16_000.0;
+        let usb_tone = carrier(2048, sr, 1_000.0, 0.5);
+        let lsb_tone = carrier(2048, sr, -1_000.0, 0.5);
+        let rms = |v: &[f32]| -> f64 {
+            // Skip filter edge transients.
+            let mid = &v[128..v.len().saturating_sub(128)];
+            let s: f64 = mid.iter().map(|&x| f64::from(x) * f64::from(x)).sum();
+            (s / mid.len().max(1) as f64).sqrt()
+        };
+
+        let usb_pass = rms(&demod_ssb(&usb_tone, sr, true));
+        let usb_rej = rms(&demod_ssb(&lsb_tone, sr, true));
+        assert!(
+            usb_pass > usb_rej * 15.0,
+            "USB must reject LSB by >23 dB (pass={usb_pass:.4}, rej={usb_rej:.4})"
+        );
+
+        let lsb_pass = rms(&demod_ssb(&lsb_tone, sr, false));
+        let lsb_rej = rms(&demod_ssb(&usb_tone, sr, false));
+        assert!(
+            lsb_pass > lsb_rej * 15.0,
+            "LSB must reject USB by >23 dB (pass={lsb_pass:.4}, rej={lsb_rej:.4})"
+        );
+    }
+
+    #[test]
+    fn anti_alias_fir_attenuates_out_of_band_tone() {
+        let sr = 48_000.0;
+        let in_band = carrier(1024, sr, 1_000.0, 0.5);
+        let out_band = carrier(1024, sr, 18_000.0, 0.5);
+        let p_in = iq_power_dbfs(&decimate_iq_fir(&in_band, 4, 4_000.0, sr, 31));
+        let p_out = iq_power_dbfs(&decimate_iq_fir(&out_band, 4, 4_000.0, sr, 31));
+        assert!(
+            p_in - p_out > 20.0,
+            "anti-alias FIR should reject out-of-band by >20 dB (in={p_in:.1}, out={p_out:.1})"
+        );
     }
 }

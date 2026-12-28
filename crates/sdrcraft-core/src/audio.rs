@@ -107,12 +107,22 @@ pub fn decimate_mono(audio: &[f32], factor: usize) -> Vec<f32> {
         .collect()
 }
 
-/// Demodulate and decimate one IQ block into mono `f32` audio samples using the active DSP config.
-pub fn demod_iq_block(samples: &[(f64, f64)], mode: AudioMode, decimation: usize) -> Vec<f32> {
+/// Demodulate and decimate one IQ block into mono `f32` audio samples using the measured IQ sample rate.
+pub fn demod_iq_block_at_rate(
+    samples: &[(f64, f64)],
+    iq_rate_hz: f64,
+    mode: AudioMode,
+    decimation: usize,
+) -> Vec<f32> {
     let mut cfg = crate::dsp::current_config();
     cfg.mode = mode.to_demod();
+    crate::dsp::process_iq_block(samples, iq_rate_hz.max(8_000.0), decimation, cfg)
+}
+
+/// Demodulate and decimate one IQ block into mono `f32` audio samples using the active DSP config.
+pub fn demod_iq_block(samples: &[(f64, f64)], mode: AudioMode, decimation: usize) -> Vec<f32> {
     let iq_rate = (48_000.0 * decimation.max(1) as f64).max(48_000.0);
-    crate::dsp::process_iq_block(samples, iq_rate, decimation, cfg)
+    demod_iq_block_at_rate(samples, iq_rate, mode, decimation)
 }
 
 enum AudioCtrl {
@@ -296,7 +306,12 @@ pub fn start(mode_str: &str) -> Result<Value, DeviceError> {
                     match tcp_stream.read_exact(&mut raw) {
                         Ok(()) => {
                             let iq = crate::rsp_tcp::decode_i16_iq(&raw);
-                            let pcm = demod_iq_block(&iq, rsp_mode, rsp_decimation);
+                            let pcm = demod_iq_block_at_rate(
+                                &iq,
+                                crate::rsp_tcp::SAMPLE_RATE_HZ as f64,
+                                rsp_mode,
+                                rsp_decimation,
+                            );
                             crate::dsp::push_live_pcm(sample_rate, &pcm);
                             if pcm_tx.try_send(pcm).is_err() {}
                         }
@@ -323,7 +338,8 @@ pub fn start(mode_str: &str) -> Result<Value, DeviceError> {
                     match tcp_stream.read_exact(&mut raw) {
                         Ok(()) => {
                             let iq = rtl_tcp::decode_u8_iq(&raw);
-                            let pcm = demod_iq_block(&iq, mode, decimation);
+                            let pcm =
+                                demod_iq_block_at_rate(&iq, iq_rate_hz as f64, mode, decimation);
                             crate::dsp::push_live_pcm(sample_rate, &pcm);
                             if pcm_tx.try_send(pcm).is_err() {
                                 // Drop frame on backpressure rather than stalling TCP read.
