@@ -13,11 +13,24 @@ impl SdrApp {
             .unwrap_or(-95.0);
         let noise_floor_db = panadapter::estimate_noise_floor(&self.spectrum_power);
         let (vu_rms, vu_peak) = sdrcraft_core::dsp::current_audio_vu();
+        let vfo_mhz = (self.tune_mhz + self.vfo_offset_hz / 1_000_000.0).clamp(tune_lo, tune_hi);
         ui.horizontal_wrapped(|ui| {
-            if let Some(new_mhz) = panadapter::draw_vfo_readout(ui, self.tune_mhz, tune_lo, tune_hi)
-            {
+            if let Some(new_mhz) = panadapter::draw_vfo_readout(ui, vfo_mhz, tune_lo, tune_hi) {
                 self.tune_mhz = new_mhz;
+                self.vfo_offset_hz = 0.0;
+                sdrcraft_core::dsp::set_vfo_offset(0.0);
                 self.spawn_tune(new_mhz);
+                self.spawn_spectrum();
+            }
+            if self.vfo_offset_hz.abs() >= 100.0
+                && ui
+                    .small_button(self.tr("ui.panadapter.center_lo"))
+                    .clicked()
+            {
+                self.tune_mhz = vfo_mhz;
+                self.vfo_offset_hz = 0.0;
+                sdrcraft_core::dsp::set_vfo_offset(0.0);
+                self.spawn_tune(vfo_mhz);
                 self.spawn_spectrum();
             }
             panadapter::draw_s_meter(ui, peak_db, noise_floor_db);
@@ -249,7 +262,9 @@ impl SdrApp {
         }
 
         // Unified Interactive Panadapter (Spectrum + Synchronized GPU Waterfall)
-        if let Some(new_mhz) = panadapter::draw_panadapter(
+        // Clicking inside the visible span shifts the software VFO offset (SDR++ style)
+        // without retuning the hardware LO or jumping the waterfall.
+        if let Some(clicked_mhz) = panadapter::draw_panadapter(
             ui,
             &self.spectrum_freqs,
             &self.spectrum_power,
@@ -257,6 +272,7 @@ impl SdrApp {
             self.show_peak_hold,
             self.show_band_plan,
             self.tune_mhz,
+            self.vfo_offset_hz,
             self.passband_khz,
             self.tune_step_khz,
             tune_lo,
@@ -269,9 +285,9 @@ impl SdrApp {
             self.span_zoom,
             &self.bookmarks,
         ) {
-            self.tune_mhz = new_mhz;
-            self.spawn_tune(new_mhz);
-            self.spawn_spectrum();
+            let offset_hz = (clicked_mhz - self.tune_mhz) * 1_000_000.0;
+            self.vfo_offset_hz = offset_hz.clamp(-1_000_000.0, 1_000_000.0);
+            sdrcraft_core::dsp::set_vfo_offset(self.vfo_offset_hz);
         }
         if !self.bookmarks.is_empty() {
             ui.horizontal_wrapped(|ui| {

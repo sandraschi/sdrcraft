@@ -91,6 +91,25 @@ impl AppSkin {
     pub(super) fn is_dark(self) -> bool {
         !matches!(self, Self::CrispLight)
     }
+
+    pub(super) fn as_id(self) -> &'static str {
+        match self {
+            Self::ObsidianCyan => "obsidian_cyan",
+            Self::AmberRig => "amber_rig",
+            Self::PhosphorNight => "phosphor_night",
+            Self::CrispLight => "crisp_light",
+        }
+    }
+
+    pub(super) fn from_id(id: &str) -> Option<Self> {
+        match id.trim() {
+            "obsidian_cyan" => Some(Self::ObsidianCyan),
+            "amber_rig" => Some(Self::AmberRig),
+            "phosphor_night" => Some(Self::PhosphorNight),
+            "crisp_light" => Some(Self::CrispLight),
+            _ => None,
+        }
+    }
 }
 
 pub(super) fn apply_skin(ctx: &egui::Context, skin: AppSkin) {
@@ -143,19 +162,6 @@ pub(super) fn apply_skin(ctx: &egui::Context, skin: AppSkin) {
         style.spacing.button_padding = egui::vec2(10.0, 6.0);
     }
     ctx.set_style_of(theme, style);
-}
-
-/// Theme + typography. Styles are per-theme (`style_of`/`set_style_of`);
-/// fonts are re-applied on every toggle (called in `new` and on flip).
-pub(super) fn apply_theme(ctx: &egui::Context, dark_mode: bool) {
-    apply_skin(
-        ctx,
-        if dark_mode {
-            AppSkin::ObsidianCyan
-        } else {
-            AppSkin::CrispLight
-        },
-    );
 }
 
 /// Ctrl+MouseWheel global zoom via egui's own zoom delta (the sanctioned

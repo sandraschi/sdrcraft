@@ -216,3 +216,6 @@
 @id	ui.onboarding.open_panadapter	Open Live Panadapter
 @id	ui.onboarding.open_help	Get Started Guide
 @id	ui.onboarding.dismiss	Dismiss
+
+# Software VFO offset.
+@id	ui.panadapter.center_lo	Center LO

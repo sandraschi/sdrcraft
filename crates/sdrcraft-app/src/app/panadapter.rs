@@ -492,6 +492,7 @@ pub(super) fn draw_panadapter(
     show_peak_hold: bool,
     show_band_plan: bool,
     tune_mhz: f64,
+    vfo_offset_hz: f64,
     passband_khz: f64,
     tune_step_khz: f64,
     min_mhz: f64,
@@ -624,10 +625,11 @@ pub(super) fn draw_panadapter(
         }
     }
 
-    // Visual passband filter bracket around center frequency
+    // Visual passband filter bracket around active software VFO frequency
+    let vfo_mhz = tune_mhz + vfo_offset_hz / 1_000_000.0;
     let half_pb_mhz = (passband_khz / 2000.0).max(span_mhz * 0.004);
-    let pb_l = x_of_mhz(tune_mhz - half_pb_mhz);
-    let pb_r = x_of_mhz(tune_mhz + half_pb_mhz);
+    let pb_l = x_of_mhz(vfo_mhz - half_pb_mhz);
+    let pb_r = x_of_mhz(vfo_mhz + half_pb_mhz);
     let pb_rect = egui::Rect::from_min_max(
         egui::pos2(pb_l, plot.top()),
         egui::pos2(pb_r.max(pb_l + 2.0), plot.bottom()),
@@ -637,7 +639,7 @@ pub(super) fn draw_panadapter(
         0.0,
         egui::Color32::from_rgba_unmultiplied(34, 211, 238, 28),
     );
-    let center_x = x_of_mhz(tune_mhz);
+    let center_x = x_of_mhz(vfo_mhz);
     p.line_segment(
         [
             egui::pos2(center_x, plot.top()),
@@ -839,8 +841,9 @@ pub(super) fn draw_panadapter(
         egui::FontId::monospace(8.5),
         SLATE,
     );
-    // Center carrier line across waterfall
-    let wf_center = wf_plot.left() + wf_plot.width() * 0.5;
+    // Active VFO carrier line across waterfall
+    let wf_vfo_frac = ((vfo_mhz - start_mhz) / span_mhz).clamp(0.0, 1.0) as f32;
+    let wf_center = wf_plot.left() + wf_plot.width() * wf_vfo_frac;
     wp.line_segment(
         [
             egui::pos2(wf_center, wf_plot.top()),

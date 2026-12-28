@@ -152,6 +152,7 @@ pub struct SdrApp {
     wf_dirty: bool,
     tune_step_khz: f64,
     passband_khz: f64,
+    vfo_offset_hz: f64,
     span_zoom: f64,
     onboarding_dismissed: bool,
     dsp_mode: String,
@@ -233,8 +234,9 @@ pub struct SdrApp {
 
 impl SdrApp {
     pub fn new(ctx: &egui::Context) -> Self {
-        let (dark_mode, zoom_saved, page_idx, llm_provider, llm_base, llm_model) = load_ui_state();
-        apply_theme(ctx, dark_mode);
+        let (dark_mode, skin, zoom_saved, page_idx, llm_provider, llm_base, llm_model) =
+            load_ui_state();
+        apply_skin(ctx, skin);
         ctx.set_zoom_factor(zoom_saved);
         let rt = match tokio::runtime::Builder::new_multi_thread()
             .enable_all()
@@ -252,16 +254,8 @@ impl SdrApp {
             page: Page::all().get(page_idx).copied().unwrap_or(Page::Overview),
             dark_mode,
             applied_dark: dark_mode,
-            skin: if dark_mode {
-                AppSkin::ObsidianCyan
-            } else {
-                AppSkin::CrispLight
-            },
-            applied_skin: if dark_mode {
-                AppSkin::ObsidianCyan
-            } else {
-                AppSkin::CrispLight
-            },
+            skin,
+            applied_skin: skin,
             zoom_saved,
             boot: LoadState::Unloaded,
             rt,
@@ -286,6 +280,7 @@ impl SdrApp {
             wf_dirty: true,
             tune_step_khz: 25.0,
             passband_khz: 150.0,
+            vfo_offset_hz: 0.0,
             span_zoom: 1.0,
             onboarding_dismissed: false,
             dsp_mode: "wfm".to_string(),
@@ -437,6 +432,7 @@ impl SdrApp {
             wf_dirty: true,
             tune_step_khz: 25.0,
             passband_khz: 150.0,
+            vfo_offset_hz: 0.0,
             span_zoom: 1.0,
             onboarding_dismissed: false,
             dsp_mode: "wfm".to_string(),
@@ -524,8 +520,9 @@ fn ui_state_path() -> Option<std::path::PathBuf> {
     })
 }
 
-fn load_ui_state() -> (bool, f32, usize, String, String, String) {
+fn load_ui_state() -> (bool, AppSkin, f32, usize, String, String, String) {
     let mut dark = true;
+    let mut skin_opt: Option<AppSkin> = None;
     let mut zoom = 1.0f32;
     let mut page = 0usize;
     let mut provider = "ollama".to_string();
@@ -536,6 +533,9 @@ fn load_ui_state() -> (bool, f32, usize, String, String, String) {
             if let Ok(doc) = serde_json::from_str::<Value>(&text) {
                 if let Some(v) = doc.get("dark_mode").and_then(Value::as_bool) {
                     dark = v;
+                }
+                if let Some(v) = doc.get("skin").and_then(Value::as_str) {
+                    skin_opt = AppSkin::from_id(v);
                 }
                 if let Some(v) = doc.get("zoom").and_then(Value::as_f64) {
                     let v = v as f32;
@@ -558,7 +558,12 @@ fn load_ui_state() -> (bool, f32, usize, String, String, String) {
             }
         }
     }
-    (dark, zoom, page, provider, base, model)
+    let skin = skin_opt.unwrap_or(if dark {
+        AppSkin::ObsidianCyan
+    } else {
+        AppSkin::CrispLight
+    });
+    (skin.is_dark(), skin, zoom, page, provider, base, model)
 }
 
 // ---------------------------------------------------------------------------

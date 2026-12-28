@@ -216,3 +216,6 @@
 @id	ui.onboarding.open_panadapter	Live-Panadapter öffnen
 @id	ui.onboarding.open_help	Erste-Schritte-Anleitung
 @id	ui.onboarding.dismiss	Ausblenden
+
+# Software VFO offset.
+@id	ui.panadapter.center_lo	LO zentrieren

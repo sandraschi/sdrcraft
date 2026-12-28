@@ -606,6 +606,7 @@ impl SdrApp {
             .unwrap_or(0);
         let doc = serde_json::json!({
             "dark_mode": self.dark_mode,
+            "skin": self.skin.as_id(),
             "zoom": self.zoom_saved,
             "page": page_idx,
             "llm_provider": self.llm_provider,
