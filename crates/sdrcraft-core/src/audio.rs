@@ -157,8 +157,34 @@ fn audio_lock() -> &'static Mutex<AudioState> {
     })
 }
 
+/// The sound system. Use this instead of cpal's own `default_host`.
+///
+/// On Windows cpal keeps one device list for the whole program, made by the first thread that
+/// asks. Windows takes it away when that thread ends and no other one uses the sound system; on
+/// a computer without a sound device the next question then ends the program (BUG-148). So the
+/// first question comes from a thread that stays.
+pub fn sound_host() -> cpal::Host {
+    static KEEPER: std::sync::Once = std::sync::Once::new();
+    KEEPER.call_once(|| {
+        let (ready, wait) = std::sync::mpsc::channel();
+        let keeper = std::thread::Builder::new()
+            .name("sound-system".into())
+            .spawn(move || {
+                let _ = cpal::default_host().default_output_device();
+                let _ = ready.send(());
+                loop {
+                    std::thread::park();
+                }
+            });
+        if keeper.is_ok() {
+            let _ = wait.recv();
+        }
+    });
+    cpal::default_host()
+}
+
 pub fn probe_default_output() -> (Option<String>, u32) {
-    let host = cpal::default_host();
+    let host = sound_host();
     let Some(device) = host.default_output_device() else {
         return (None, 48_000);
     };
@@ -208,7 +234,7 @@ pub fn start(mode_str: &str) -> Result<Value, DeviceError> {
         }));
     }
 
-    let host = cpal::default_host();
+    let host = sound_host();
     let device = host
         .default_output_device()
         .ok_or_else(|| DeviceError::Offline("no default cpal audio output device".to_string()))?;
@@ -338,8 +364,7 @@ pub fn start(mode_str: &str) -> Result<Value, DeviceError> {
                     match tcp_stream.read_exact(&mut raw) {
                         Ok(()) => {
                             let iq = rtl_tcp::decode_u8_iq(&raw);
-                            let pcm =
-                                demod_iq_block_at_rate(&iq, iq_rate_hz as f64, mode, decimation);
+                            let pcm = demod_iq_block_at_rate(&iq, iq_rate_hz, mode, decimation);
                             crate::dsp::push_live_pcm(sample_rate, &pcm);
                             if pcm_tx.try_send(pcm).is_err() {
                                 // Drop frame on backpressure rather than stalling TCP read.

@@ -1,5 +1,9 @@
 # CHANGELOG - sdrcraft
 
+## Unreleased
+
+- **No crash without a sound device**: on a computer without one, asking for the audio status from more than one thread could end the program.
+
 ## v0.3.2 - 2026-12-24 - Demo Mode, dBFS and RSP1B packaging fixes
 
 - **Demo Mode works with port 1234 in use**: SDRCraft took any program listening on port 1234 for a radio (LM Studio uses the same port) and then showed an empty spectrum. It now checks for the `RTL0` greeting a real `rtl_tcp` server sends.
