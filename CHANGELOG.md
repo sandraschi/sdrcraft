@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **No crash without a sound device**: on a computer without one, asking for the audio status from more than one thread could end the program.
+- **Saved zoom**: with a zoom other than 100%, the first frame was laid out for a window of up to 16667 points in both directions, on whatever page was open last. In a related app this ended the program at every start. The zoom is now set once the window has a size.
 
 ## v0.3.2 - 2026-12-24 - Demo Mode, dBFS and RSP1B packaging fixes
 

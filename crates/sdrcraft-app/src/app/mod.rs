@@ -128,6 +128,8 @@ pub struct SdrApp {
     skin: AppSkin,
     applied_skin: AppSkin,
     zoom_saved: f32,
+    /// The saved zoom waits for the first `ui` call, when the window has a size.
+    zoom_pending: bool,
     boot: LoadState,
     rt: tokio::runtime::Runtime,
     tx: mpsc::Sender<Job>,
@@ -237,7 +239,6 @@ impl SdrApp {
         let (dark_mode, skin, zoom_saved, page_idx, llm_provider, llm_base, llm_model) =
             load_ui_state();
         apply_skin(ctx, skin);
-        ctx.set_zoom_factor(zoom_saved);
         let rt = match tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .thread_name("sdrcraft-app-worker")
@@ -257,6 +258,7 @@ impl SdrApp {
             skin,
             applied_skin: skin,
             zoom_saved,
+            zoom_pending: true,
             boot: LoadState::Unloaded,
             rt,
             tx,
@@ -409,6 +411,7 @@ impl SdrApp {
             skin: AppSkin::ObsidianCyan,
             applied_skin: AppSkin::ObsidianCyan,
             zoom_saved: 1.0,
+            zoom_pending: false,
             boot: LoadState::Loaded,
             rt,
             tx,
@@ -578,7 +581,14 @@ impl eframe::App for SdrApp {
             self.spawn_boot();
             self.boot = LoadState::Loaded;
         }
-        handle_zoom(ui.ctx());
+        // Set before the window has a size, the zoom would scale egui's 10000 point
+        // placeholder window, and the first frame would be huge (BUG-149).
+        let zoom_applied = std::mem::take(&mut self.zoom_pending);
+        if zoom_applied {
+            ui.ctx().set_zoom_factor(self.zoom_saved);
+        } else {
+            handle_zoom(ui.ctx());
+        }
         self.drain(ui.ctx());
 
         egui::Panel::top("sdrcraft_menu").show(ui, |ui| {
@@ -619,8 +629,9 @@ impl eframe::App for SdrApp {
                     self.zoom_saved = 1.0;
                     self.save_fields();
                 }
+                // In the frame that sets the zoom, `zoom_factor` still returns the old value.
                 let zoom_now = ui.ctx().zoom_factor();
-                if (zoom_now - self.zoom_saved).abs() > f32::EPSILON {
+                if !zoom_applied && (zoom_now - self.zoom_saved).abs() > f32::EPSILON {
                     self.zoom_saved = zoom_now;
                     self.save_fields();
                 }
