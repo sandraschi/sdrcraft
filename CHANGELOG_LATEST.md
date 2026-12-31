@@ -1,3 +1,9 @@
+# SDRCraft v0.3.3 (2026-12-31)
+
+- Added task-oriented 5-chapter User Guide (`docs/guide/`), `Help -> User Guide...` menu item, and rebuilt offline PDF/EPUB 3 Owner's Manual (`docs/booklet/`).
+
+---
+
 # SDRCraft v0.3.2
 
 Fixes since v0.3.1:
